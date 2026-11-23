@@ -1,18 +1,16 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, HTTPException, Request, Response, status
-from slowapi import Limiter
-from slowapi.util import get_remote_address
 
 from api.db import DB
 from api.models.sessions import Credentials
 from api.models.users import User
 from api.services import sessions
 from api.services.sessions import COOKIE, LIFETIME
+from api.limiter import limiter
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 # Password guessing is throttled per client address; the app registers the 429 handler.
-limiter = Limiter(key_func=get_remote_address)
 LOGIN_LIMIT = "60/minute"
 
 

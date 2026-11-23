@@ -18,7 +18,7 @@ from api.api import create_app
 from api.blobs import BlobStore
 from api.db import DBConnection
 from api.models.users import User
-from api.routes.auth import limiter
+from api.limiter import limiter
 from api.services.users import create_user
 
 ROOT = Path(__file__).resolve().parents[2]

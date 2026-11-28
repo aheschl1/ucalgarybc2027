@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
 from api.blobs import BlobStore
 from api.db import create_pool
@@ -61,6 +62,7 @@ def create_app(database_url: str | None = None, blob_url: str | None = None) -> 
     app.include_router(admin.router)
     app.add_exception_handler(ApiError, api_error)
     app.state.limiter = limiter
+    app.add_middleware(SlowAPIMiddleware)
     app.add_exception_handler(RateLimitExceeded, rate_limited)
 
     @app.get("/health")

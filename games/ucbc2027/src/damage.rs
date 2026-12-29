@@ -53,7 +53,6 @@ pub fn damage(attacker_level: u32, target_level: u32) -> u32 {
 }
 
 /// The original 2026-11-14 level-gap formula, regardless of the selected live rule.
-/// Default
 pub fn old_damage(attacker_level: u32, target_level: u32) -> u32 {
     // Widen before squaring so high levels cannot overflow or panic.
     let gap_squared = i128::from(attacker_level.abs_diff(target_level)).pow(2);

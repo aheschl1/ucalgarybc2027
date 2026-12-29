@@ -7,24 +7,27 @@ That entry point connects to the formula selected by
 `DAMAGE_ALGORITHM` in `games/ucbc2027/src/rules.rs`:
 
 ```rust
-pub const DAMAGE_ALGORITHM: DamageAlgorithm = DamageAlgorithm::Old;
+pub const DAMAGE_ALGORITHM: DamageAlgorithm = DamageAlgorithm::RevisedMultiplicative;
 ```
 
-To use the new variants instead, change that line to:
+This is the active live model. To restore the old quadratic rule, change that line to:
 
 ```rust
-pub const DAMAGE_ALGORITHM: DamageAlgorithm = DamageAlgorithm::RevisedMultiplicative;
+pub const DAMAGE_ALGORITHM: DamageAlgorithm = DamageAlgorithm::Old;
 ```
 
 Available variants: `Old`, `StandardRpg`, `Subtractive`, `Multiplicative`,
 `Multiplicative2`, and `RevisedMultiplicative`. Rebuild the engine after changing
-the selection (`make build`). The default remains Old; selecting a formula on the
+the selection (`make build`). The default is Revised multiplicative defense; selecting a formula on the
 website does **not** change the game. That is for testing only.
 
 `rules::damage` remains an alias for the same selected entry point
 tests/tools. `damage::old_damage` always evaluates Old, regardless of selection.
 
 ## Revised multiplicative defense
+
+With the current level-based stats, no artifact bonuses, and K = 10, live damage is
+`max(1, floor(attacker_level * 10 / (10 + receiver_level)))`.
 
 ```text
 max(1, floor((base attack + attack bonus) * K

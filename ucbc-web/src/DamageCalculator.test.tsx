@@ -80,14 +80,22 @@ it("inserts variables at the cursor and loads editable examples", () => {
   expect(screen.queryByText("Actual health lost")).toBeNull();
 });
 
-it("calculates on submission and compares all six algorithms", () => {
+it("defaults to the live revised model and compares all six algorithms", () => {
   render(<DamageCalculator />);
   expect(screen.queryByText("Damage per hit")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
-  const result = screen.getByRole("heading", { name: "Result · Old (2026-11-14)" }).closest("section")!;
-  expect(within(result).getAllByText("2")).toHaveLength(2);
-  expect(within(result).getByText("Receiver: 10 → 8 health. Receiver survives.")).toBeTruthy();
+  const result = screen.getByRole("heading", { name: "Result · Revised multiplicative defense" }).closest("section")!;
+  expect(within(result).getAllByText("1")).toHaveLength(2);
+  expect(within(result).getByText("Receiver: 10 → 9 health. Receiver survives.")).toBeTruthy();
   expect(screen.getAllByRole("row")).toHaveLength(7);
+});
+
+it("keeps the old algorithm available for comparison", () => {
+  render(<DamageCalculator />);
+  fireEvent.change(screen.getByLabelText("Algorithm"), { target: { value: "old" } });
+  fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
+  expect(screen.getByRole("heading", { name: "Result · Old (2026-11-14)" })).toBeTruthy();
+  expect(screen.getByText("Receiver: 10 → 8 health. Receiver survives.")).toBeTruthy();
 });
 
 it("presets stats on level changes, allows overrides, and clears stale results", () => {

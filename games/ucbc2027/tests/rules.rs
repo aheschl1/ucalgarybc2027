@@ -1017,6 +1017,10 @@ fn a_dino_with_no_health_dies_and_drops_its_load() {
     let the_fossil = held(g.as_ref(), theirs);
     assert_eq!(the_fossil["type"], json!("fossil"));
     let hits = DINO_HEALTH.div_ceil(damage(1, 1));
+    // Slower damage can require more attacks; fund the test without changing costs.
+    while bones(g.as_ref(), LAB0) < u64::from(hits * ATTACK_COST) {
+        g.end_tick();
+    }
     for _ in 1..hits {
         attack(g.as_mut(), ours, theirs).unwrap();
         g.end_step(ours);
@@ -1043,6 +1047,27 @@ fn a_bigger_dino_hits_harder() {
     attack(g.as_mut(), friend, theirs).unwrap();
     let health = DINO_HEALTH - damage(2, 1);
     assert_eq!(me(g.as_ref(), theirs)["health"], json!(health));
+}
+
+#[test]
+fn live_attacks_apply_revised_multiplicative_damage_instead_of_the_old_quadratic() {
+    let mut g = game();
+    let attacker = stacked(g.as_mut(), 3);
+    let spawned = spawn(g.as_mut(), LAB1, 12, 6).unwrap();
+    g.end_step(LAB1);
+    let target = BotId(spawned["bot_id"].as_u64().unwrap());
+    walk(g.as_mut(), target, &[(11, 6), (10, 6)]);
+    walk(
+        g.as_mut(),
+        attacker,
+        &[(3, 7), (4, 6), (5, 6), (6, 6), (7, 6), (8, 6), (9, 6)],
+    );
+    assert_eq!(damage(3, 1), 2);
+    assert_eq!(old_damage(3, 1), 4);
+    let before = bones(g.as_ref(), LAB0);
+    attack(g.as_mut(), attacker, target).unwrap();
+    assert_eq!(me(g.as_ref(), target)["health"], json!(DINO_HEALTH - 2));
+    assert_eq!(bones(g.as_ref(), LAB0), before - u64::from(ATTACK_COST));
 }
 
 #[track_caller]

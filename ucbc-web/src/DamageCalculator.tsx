@@ -59,7 +59,7 @@ export default function DamageCalculator() {
   // Attacker and receiver sepearated
   const [attacker, setAttacker] = useState(fresh);
   const [receiver, setReceiver] = useState(fresh);
-  const [algorithm, setAlgorithm] = useState<Algorithm | "custom">("old");
+  const [algorithm, setAlgorithm] = useState<Algorithm | "custom">("revisedMultiplicative");
   // Match games/ucbc2027/src/rules.rs::DEFENSE_SCALE. A starting value, not a balance guarantee.
   const [defenseScale, setDefenseScale] = useState("10");
   // Start with a  base formula
@@ -102,7 +102,8 @@ export default function DamageCalculator() {
   return (
     <Page wide title="Damage calculator" subtitle="Admin only. Compare one-hit damage formulas before changing the game’s combat balance.">
       <p className="mb-6 max-w-3xl leading-relaxed text-muted">
-        This is a sandbox, not reflective of changes to live rules. The engine currently has no separate attack stat or
+        This is a sandbox: changing these inputs does not change live rules. Live combat uses Revised multiplicative defense.
+        The engine currently has no separate attack stat or
         artifact damage/defense buffs, so those are your inputs. Health depends on a dino’s level and merging.
       </p>
       <form onSubmit={calculate} onChange={clearResult} className="space-y-6">

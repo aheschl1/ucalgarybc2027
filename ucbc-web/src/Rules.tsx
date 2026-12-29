@@ -30,11 +30,12 @@ const LEGEND = [
 ] as const;
 
 const DAMAGE = [
-  [1, 1, 2],
+  [1, 1, 1],
   [2, 1, 1],
-  [3, 1, 4],
-  [4, 1, 9],
-  [1, 4, 4],
+  [3, 1, 2],
+  [4, 1, 3],
+  [1, 4, 1],
+  [10, 10, 5],
 ] as const;
 
 function Legend() {
@@ -231,8 +232,10 @@ export default function Rules() {
 
         <Section id="attack" title="Attacking">
           <p>
-            Attack an enemy 1 away for 5 bones. Bigger hits smaller for the level gap squared.
-            Equals deal 2. Smaller hits bigger for half that, rounded down. Always at least 1.
+            Attack an enemy dino 1 away for 5 bones. Damage uses Revised multiplicative defense:
+            base attack and defense equal the dinos’ levels, with armor scaling K = 10.
+            With no artifact bonuses, damage is max(1, floor(attacker level × 10 / (10 + target level))).
+            Equal-level attacks are no longer fixed at 2 damage. Health never drops below 0.
           </p>
           <table className="flags">
             <tbody>

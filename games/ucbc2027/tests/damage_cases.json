@@ -1,0 +1,42 @@
+[
+  {
+    "name": "buffs and flooring", "attackerLevel": 5, "receiverLevel": 3,
+    "attack": 7, "attackBuff": 3, "baseDefense": 3, "defenseBuff": 4, "defenseScale": 10,
+    "expected": { "old": 4, "rpg": 11, "subtractive": 8, "multiplicative": 6, "multiplicative2": 3, "revisedMultiplicative": 5 }
+  },
+  {
+    "name": "equal fresh dinos", "attackerLevel": 1, "receiverLevel": 1,
+    "attack": 1, "attackBuff": 0, "baseDefense": 1, "defenseBuff": 0, "defenseScale": 10,
+    "expected": { "old": 2, "rpg": 1, "subtractive": 1, "multiplicative": 1, "multiplicative2": 1, "revisedMultiplicative": 1 }
+  },
+  {
+    "name": "larger attacker", "attackerLevel": 4, "receiverLevel": 1,
+    "attack": 4, "attackBuff": 0, "baseDefense": 1, "defenseBuff": 0, "defenseScale": 10,
+    "expected": { "old": 9, "rpg": 3, "subtractive": 1, "multiplicative": 1, "multiplicative2": 1, "revisedMultiplicative": 3 }
+  },
+  {
+    "name": "zero gap defense", "attackerLevel": 5, "receiverLevel": 3,
+    "attack": 7, "attackBuff": 3, "baseDefense": 3, "defenseBuff": 2, "defenseScale": 10,
+    "expected": { "old": 4, "rpg": 13, "subtractive": 10, "multiplicative": 10, "multiplicative2": 8, "revisedMultiplicative": 6 }
+  },
+  {
+    "name": "small attacker and minimum damage", "attackerLevel": 1, "receiverLevel": 9,
+    "attack": 1, "attackBuff": 0, "baseDefense": 9, "defenseBuff": 0, "defenseScale": 10,
+    "expected": { "old": 32, "rpg": 0, "subtractive": 1, "multiplicative": 0, "multiplicative2": 0, "revisedMultiplicative": 1 }
+  },
+  {
+    "name": "negative proposals clamp to zero", "attackerLevel": 5, "receiverLevel": 3,
+    "attack": 0, "attackBuff": 0, "baseDefense": 3, "defenseBuff": 4, "defenseScale": 10,
+    "expected": { "old": 4, "rpg": 0, "subtractive": 1, "multiplicative": 0, "multiplicative2": 0, "revisedMultiplicative": 1 }
+  },
+  {
+    "name": "zero armor", "attackerLevel": 5, "receiverLevel": 5,
+    "attack": 10, "attackBuff": 3, "baseDefense": 0, "defenseBuff": 0, "defenseScale": 2,
+    "expected": { "old": 2, "rpg": 18, "subtractive": 13, "multiplicative": 13, "multiplicative2": 13, "revisedMultiplicative": 13 }
+  },
+  {
+    "name": "custom scaling and armor", "attackerLevel": 10, "receiverLevel": 3,
+    "attack": 20, "attackBuff": 5, "baseDefense": 30, "defenseBuff": 5, "defenseScale": 7,
+    "expected": { "old": 49, "rpg": 33, "subtractive": 23, "multiplicative": 15, "multiplicative2": 12, "revisedMultiplicative": 4 }
+  }
+]

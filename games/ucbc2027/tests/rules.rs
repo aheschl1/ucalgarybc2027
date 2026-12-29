@@ -4,6 +4,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use prost::Message;
 use serde_json::{Value, json};
+use ucbc_2027::damage::old_damage; /// either live or old_damage can be used to calculate damage, but the live one is used in the game
 use ucbc_2027::rules::{
     ATTACK_COST, ATTACKS_PER_TURN, BASE_INCOME, DINO_HEALTH, DINO_MAX_HEALTH, EQUAL_LEVEL_DAMAGE,
     INCOME_PER_FOSSIL, LAB_HEALTH, MERGES_OR_SPLITS_PER_TURN, SPAWN_COST, START_BONES, damage,
@@ -787,15 +788,15 @@ fn an_absorbed_dino_does_not_step_again() {
 
 #[test]
 fn damage_is_the_level_gap_squared_and_half_that_upward() {
-    assert_eq!(damage(1, 1), EQUAL_LEVEL_DAMAGE);
-    assert_eq!(damage(3, 3), EQUAL_LEVEL_DAMAGE);
-    assert_eq!(damage(3, 1), 4);
-    assert_eq!(damage(4, 1), 9);
-    assert_eq!(damage(1, 3), 2);
-    assert_eq!(damage(1, 4), 4);
+    assert_eq!(old_damage(1, 1), EQUAL_LEVEL_DAMAGE);
+    assert_eq!(old_damage(3, 3), EQUAL_LEVEL_DAMAGE);
+    assert_eq!(old_damage(3, 1), 4);
+    assert_eq!(old_damage(4, 1), 9);
+    assert_eq!(old_damage(1, 3), 2);
+    assert_eq!(old_damage(1, 4), 4);
     // Never nothing.
-    assert_eq!(damage(2, 1), 1);
-    assert_eq!(damage(1, 2), 1);
+    assert_eq!(old_damage(2, 1), 1);
+    assert_eq!(old_damage(1, 2), 1);
 }
 
 #[test]
@@ -805,7 +806,7 @@ fn an_attack_costs_bones_and_happens_a_limited_number_of_times_per_turn() {
     let before = bones(g.as_ref(), LAB0);
     for i in 1..=ATTACKS_PER_TURN {
         assert_eq!(attack(g.as_mut(), ours, theirs).unwrap(), Value::Null);
-        let health = DINO_HEALTH - i * EQUAL_LEVEL_DAMAGE;
+        let health = DINO_HEALTH - i * damage(1, 1);
         assert_eq!(me(g.as_ref(), theirs)["health"], json!(health));
     }
     let spent = u64::from(ATTACKS_PER_TURN * ATTACK_COST);
@@ -855,7 +856,7 @@ fn a_dino_with_no_health_dies_and_drops_its_load() {
     let (ours, theirs) = face_off(g.as_mut());
     let the_fossil = held(g.as_ref(), theirs);
     assert_eq!(the_fossil["type"], json!("fossil"));
-    let hits = DINO_HEALTH.div_ceil(EQUAL_LEVEL_DAMAGE);
+    let hits = DINO_HEALTH.div_ceil(damage(1, 1));
     for _ in 1..hits {
         attack(g.as_mut(), ours, theirs).unwrap();
         g.end_step(ours);

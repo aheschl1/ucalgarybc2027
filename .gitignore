@@ -15,6 +15,7 @@ dist/
 !package.json
 !package-lock.json
 !tsconfig*.json
+!games/ucbc2027/tests/damage_cases.json
 node_modules/
 ucbc-cli/python/ucbc/viewer/static/
 ucbc-cli/python/ucbc/editor/static/

@@ -8,6 +8,7 @@ const EXAMPLES = [
   ["Subtractive defense", "max(1, A + B - D)"],
   ["Multiplicative defense", "(A + B) * X / (X + D)"],
   ["Multiplicative defense 2", "A * X / (X + D) + B - F"],
+  ["Revised multiplicative defense", "max(1, floor((A + B) * K / (K + R + F)))"],
   ["Level gap squared", "max(1, (L - X)^2)"],
 ] as const;
 

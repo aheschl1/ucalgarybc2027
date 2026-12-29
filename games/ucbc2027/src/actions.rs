@@ -4,6 +4,7 @@
 use ucbc_engine::{ActionError, BotId};
 
 use crate::coord::Coord;
+use crate::damage;
 use crate::game::{SplitTarget, Ucbc2027};
 use crate::map::Environment;
 use crate::rules;
@@ -248,7 +249,7 @@ impl Ucbc2027 {
         self.check_attack(bot, target)?;
         let team = self.bots[bot].team();
         let level = |id| self.bots[id].as_dino().expect("checked above").level;
-        let damage = rules::damage(level(bot), level(target));
+        let damage = damage::damage(level(bot), level(target)); /// use damage formula
         self.state.team_mut(team).bones -= rules::ATTACK_COST;
         self.turn.attacks += 1;
         let other = self.bots[target].as_dino_mut().expect("checked above");

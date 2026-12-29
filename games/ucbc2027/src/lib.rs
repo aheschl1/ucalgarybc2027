@@ -2,6 +2,7 @@
 
 mod actions;
 mod coord;
+pub mod damage;
 mod game;
 mod grid;
 mod map;

@@ -1,3 +1,15 @@
+use std::num::NonZeroU32;
+
+use crate::damage::DamageAlgorithm;
+
+// Change this one line to switch live combat. Formulas are in damage.rs.
+pub const DAMAGE_ALGORITHM: DamageAlgorithm = DamageAlgorithm::Old;
+// Revised multiplicative armor scaling; must be positive. Calculator default: 10.
+pub const DEFENSE_SCALE: NonZeroU32 = NonZeroU32::new(10).unwrap();
+
+// Keep the existing public entry point available to bots' integration tests/tools.
+pub use crate::damage::damage;
+
 pub const START_BONES: u32 = 50;
 pub const LAB_HEALTH: u32 = 100;
 pub const DINO_HEALTH: u32 = 10;
@@ -13,15 +25,3 @@ pub const MOVE_RANGE: usize = 1;
 pub const ACTION_RANGE: usize = 1;
 pub const BASE_INCOME: u32 = 1;
 pub const INCOME_PER_FOSSIL: u32 = 1;
-
-/// What one hit does: the level gap squared, half that (rounded down) when the
-/// smaller dino hits, a fixed amount between equals, and never less than the minimum.
-pub fn damage(attacker: u32, target: u32) -> u32 {
-    let gap = attacker.abs_diff(target).pow(2);
-    let damage = match attacker.cmp(&target) {
-        std::cmp::Ordering::Equal => EQUAL_LEVEL_DAMAGE,
-        std::cmp::Ordering::Greater => gap,
-        std::cmp::Ordering::Less => gap / 2,
-    };
-    damage.max(MIN_DAMAGE)
-}

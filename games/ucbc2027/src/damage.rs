@@ -74,7 +74,7 @@ impl DamageAlgorithm {
         let bonus = i128::from(attacker.attack_bonus);
         let level = i128::from(target.level);
         let defense_bonus = i128::from(target.defense_bonus);
-        let gap_defense = (i128::from(attacker.level) - level - defense_bonus).abs(); /// positive value
+        let gap_defense = (i128::from(attacker.level) - level - defense_bonus).abs(); // positive value
         let raw = match self {
             Self::Old => return old_damage(attacker.level, target.level),
             // Euclidean division implements floor even when the result is negative.

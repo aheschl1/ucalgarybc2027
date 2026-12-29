@@ -48,12 +48,15 @@ pub struct Target {
     pub bot_id: u64,
 }
 
-/// A split: the tile the new dino appears on and the levels it takes.
+/// A split: the new dino's tile, level, and optional health allocation.
 #[derive(Clone, Copy, Deserialize, JsonSchema)]
 pub struct SplitTarget {
     pub x: usize,
     pub y: usize,
     pub level: u32,
+    /// Explicit health allocation; the original keeps the remainder, both at least 1.
+    /// Omit or use null to split health evenly; the original keeps any odd point.
+    pub health: Option<u32>,
 }
 
 impl SplitTarget {

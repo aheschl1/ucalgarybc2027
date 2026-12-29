@@ -208,7 +208,7 @@ export default function Rules() {
         <Section id="merge" title="Merge and split">
           <p>
             <strong>Merge</strong> with a teammate 1 away: you move onto its tile and absorb it.
-            Levels add, health adds (up to 50).
+            Levels add, and both dinos’ current health adds, capped at 50.
           </p>
           <div className="flex items-start gap-4">
             <Tiles rows={["a1 a1"]} caption="level 1 + level 1" />
@@ -217,7 +217,10 @@ export default function Rules() {
           </div>
           <p>
             <strong>Split</strong> a dino above level 1 into two whose levels add up to the
-            original. Both keep its health. The new one acts from next tick.
+            original. Your bot chooses the new dino’s level and can optionally specify its health.
+            With explicit health, the original keeps the remaining health and both must have at least 1.
+            If health is omitted, health is split evenly; the original keeps any odd point.
+            The new one acts from next tick.
           </p>
           <div className="flex items-start gap-4">
             <Tiles rows={["a3 ."]} caption="level 3" />

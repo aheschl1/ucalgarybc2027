@@ -115,9 +115,12 @@ class Dino:
         """Split a helper onto the first free tile around, if the rules allow it now.
         The helper is a fresh unit: it runs its own copy of this file from the next
         tick and finds the fossil for itself."""
+        # This bot chooses an even health allocation; other bots can choose any
+        # allocation that leaves both dinos with at least 1 health.
+        health = me.health // 2
         for coord in around(handle, me.pos):
-            if handle.can_split(coord.x, coord.y, SPLIT_LEVEL):
-                handle.split(coord.x, coord.y, SPLIT_LEVEL)
+            if handle.can_split(coord.x, coord.y, SPLIT_LEVEL, health):
+                handle.split(coord.x, coord.y, SPLIT_LEVEL, health)
                 return True
         return False
 

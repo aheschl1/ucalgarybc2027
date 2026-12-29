@@ -1,7 +1,7 @@
 from typing import Any
 
 import pytest
-from ucbc.games.ucbc2027 import Coord, Direction, Ucbc2027Handle
+from ucbc.games.ucbc2027 import Coord, Direction, Ucbc2027Handle, UnitViewDino
 from ucbc.handle import ActionError, Identity
 
 
@@ -94,3 +94,63 @@ def test_a_lab_sees_from_its_nearest_tile() -> None:
     assert handle.can_see(0, 5)
     assert not handle.can_see(5, 7)
     assert not handle.can_see(1, 4)
+
+
+def test_split_and_can_split_send_the_chosen_level_and_health() -> None:
+    calls: list[dict[str, Any]] = []
+
+    def bridge(name: str, payload: dict[str, Any]) -> dict[str, Any]:
+        calls.append(payload)
+        if payload["type"] == "can_split":
+            return {"ok": True}
+        assert payload["type"] == "split"
+        return {
+            "ok": {
+                "type": "dino",
+                "id": 3,
+                "pos": {"x": payload["x"], "y": payload["y"]},
+                "level": payload["level"],
+                "health": payload["health"],
+                "held": None,
+                "vision": 3,
+            }
+        }
+
+    handle = Ucbc2027Handle(Identity(2, 0, "a", 0, "ucbc2027"), bridge)
+    assert handle.can_split(4, 5, level=1, health=7)
+    new = handle.split(4, 5, level=1, health=7)
+    assert isinstance(new, UnitViewDino)
+    assert new.level == 1
+    assert new.health == 7
+    assert calls == [
+        {"type": "can_split", "x": 4, "y": 5, "level": 1, "health": 7},
+        {"type": "split", "x": 4, "y": 5, "level": 1, "health": 7},
+    ]
+
+
+def test_split_and_can_split_allow_omitting_health_for_an_even_split() -> None:
+    calls: list[dict[str, Any]] = []
+
+    def bridge(name: str, payload: dict[str, Any]) -> dict[str, Any]:
+        calls.append(payload)
+        assert payload["health"] is None
+        if payload["type"] == "can_split":
+            return {"ok": True}
+        return {
+            "ok": {
+                "type": "dino",
+                "id": 3,
+                "pos": {"x": 4, "y": 5},
+                "level": 1,
+                "health": 20,
+                "held": None,
+                "vision": 3,
+            }
+        }
+
+    handle = Ucbc2027Handle(Identity(2, 0, "a", 0, "ucbc2027"), bridge)
+    assert handle.can_split(4, 5, 1)
+    assert handle.split(4, 5, 1).health == 20
+    assert handle.can_split(4, 5, 1, health=None)
+    assert handle.split(4, 5, 1, health=None).health == 20
+    assert [call["type"] for call in calls] == ["can_split", "split", "can_split", "split"]

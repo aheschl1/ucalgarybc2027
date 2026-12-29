@@ -4,7 +4,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use prost::Message;
 use serde_json::{Value, json};
-use ucbc_2027::damage::old_damage; /// either live or old_damage can be used to calculate damage, but the live one is used in the game
+use ucbc_2027::damage::old_damage; // either live or old_damage can be used to calculate damage, but the live one is used in the game
 use ucbc_2027::rules::{
     ATTACK_COST, ATTACKS_PER_TURN, BASE_INCOME, DINO_HEALTH, DINO_MAX_HEALTH, EQUAL_LEVEL_DAMAGE,
     INCOME_PER_FOSSIL, LAB_HEALTH, MERGES_OR_SPLITS_PER_TURN, SPAWN_COST, START_BONES, damage,
@@ -124,16 +124,17 @@ fn split(
     x: u64,
     y: u64,
     level: u64,
+    health: u64,
 ) -> Result<Value, ActionError> {
     let can = game
         .handle_query(
             bot,
-            &json!({"type": "can_split", "x": x, "y": y, "level": level}),
+            &json!({"type": "can_split", "x": x, "y": y, "level": level, "health": health}),
         )
         .unwrap();
     let result = game.apply_action(
         bot,
-        &json!({"type": "split", "x": x, "y": y, "level": level}),
+        &json!({"type": "split", "x": x, "y": y, "level": level, "health": health}),
     );
     assert_eq!(
         can,
@@ -646,19 +647,19 @@ fn a_merge_refuses_what_the_rules_forbid() {
 }
 
 #[test]
-fn a_split_divides_levels_copies_health_and_queues_the_new_dino() {
+fn a_split_allocates_levels_and_health_and_queues_the_new_dino() {
     let mut g = game();
     let dino = stacked(g.as_mut(), 3);
     assert_eq!(me(g.as_ref(), dino)["health"], json!(3 * DINO_HEALTH));
-    let new = split(g.as_mut(), dino, 3, 7, 1).unwrap();
+    let new = split(g.as_mut(), dino, 3, 7, 1, 7).unwrap();
     let id = new["id"].as_u64().unwrap();
     assert_eq!(
         new,
-        json!({"type": "dino", "id": id, "pos": {"x": 3, "y": 7}, "level": 1, "health": 3 * DINO_HEALTH, "held": null, "vision": 3})
+        json!({"type": "dino", "id": id, "pos": {"x": 3, "y": 7}, "level": 1, "health": 7, "held": null, "vision": 3})
     );
     let rest = me(g.as_ref(), dino);
     assert_eq!(rest["level"], json!(2));
-    assert_eq!(rest["health"], json!(3 * DINO_HEALTH));
+    assert_eq!(rest["health"], json!(3 * DINO_HEALTH - 7));
     assert_eq!(rest["pos"], json!({"x": 3, "y": 8}));
     assert_eq!(
         item(g.as_ref(), dino, 3, 7),
@@ -681,33 +682,192 @@ fn merges_and_splits_share_one_budget() {
     let mut g = game();
     let dino = stacked(g.as_mut(), 2);
     let other = dino_at(g.as_mut(), 3, 9);
-    split(g.as_mut(), dino, 3, 7, 1).unwrap();
+    split(g.as_mut(), dino, 3, 7, 1, 10).unwrap();
     refused(merge(g.as_mut(), dino, other), "already merged or split");
     g.end_step(dino);
     merge(g.as_mut(), dino, other).unwrap();
-    refused(split(g.as_mut(), dino, 3, 8, 1), "already merged or split");
+    refused(
+        split(g.as_mut(), dino, 3, 8, 1, 10),
+        "already merged or split",
+    );
     g.end_step(dino);
-    split(g.as_mut(), dino, 3, 8, 1).unwrap();
+    split(g.as_mut(), dino, 3, 8, 1, 10).unwrap();
+}
+
+#[test]
+fn a_level_four_dino_can_allocate_levels_and_health_independently() {
+    for (level, health) in [(2, 20), (1, 7), (3, 39), (1, 1), (2, 31)] {
+        let mut g = game();
+        let dino = stacked(g.as_mut(), 4);
+        let new = split(g.as_mut(), dino, 3, 7, level, health).unwrap();
+        let original = me(g.as_ref(), dino);
+        assert_eq!(new["level"], json!(level));
+        assert_eq!(new["health"], json!(health));
+        assert_eq!(original["level"], json!(4 - level));
+        assert_eq!(
+            original["health"],
+            json!(4 * u64::from(DINO_HEALTH) - health)
+        );
+        assert_eq!(
+            new["health"].as_u64().unwrap() + original["health"].as_u64().unwrap(),
+            4 * u64::from(DINO_HEALTH)
+        );
+    }
+}
+
+#[test]
+fn repeated_splits_and_merges_do_not_create_health() {
+    let mut g = game();
+    let dino = stacked(g.as_mut(), 2);
+    for _ in 0..10 {
+        let new = split(g.as_mut(), dino, 3, 7, 1, 7).unwrap();
+        let child = BotId(new["id"].as_u64().unwrap());
+        assert_eq!(me(g.as_ref(), dino)["health"], json!(2 * DINO_HEALTH - 7));
+        g.end_step(dino);
+        merge(g.as_mut(), dino, child).unwrap();
+        assert_eq!(me(g.as_ref(), dino)["health"], json!(2 * DINO_HEALTH));
+        assert_eq!(me(g.as_ref(), dino)["level"], json!(2));
+        g.end_step(dino);
+        go(g.as_mut(), dino, 3, 8).unwrap();
+        g.end_step(dino);
+    }
+}
+
+#[test]
+fn a_dino_with_one_health_cannot_split() {
+    let mut g = game();
+    let dino = stacked(g.as_mut(), 3);
+    split(g.as_mut(), dino, 3, 7, 1, u64::from(3 * DINO_HEALTH - 1)).unwrap();
+    g.end_step(dino);
+    let before = g.snapshot();
+    refused(split(g.as_mut(), dino, 4, 8, 1, 1), "health must be");
+    assert_eq!(g.snapshot(), before);
+    for omitted in [true, false] {
+        let mut query = json!({"type": "can_split", "x": 4, "y": 8, "level": 1});
+        if !omitted {
+            query["health"] = Value::Null;
+        }
+        assert_eq!(g.handle_query(dino, &query).unwrap(), json!(false));
+        query["type"] = json!("split");
+        refused(g.apply_action(dino, &query), "health must be");
+        assert_eq!(g.snapshot(), before);
+    }
+}
+
+#[test]
+fn omitted_or_null_split_health_is_even_and_conserved() {
+    for omitted in [true, false] {
+        for health in [40, 39, 3, 2] {
+            let mut g = game();
+            let original = stacked(g.as_mut(), 4);
+            let dino = if health < 40 {
+                let allocated = split(g.as_mut(), original, 3, 7, 3, health).unwrap();
+                g.end_step(original);
+                BotId(allocated["id"].as_u64().unwrap())
+            } else {
+                original
+            };
+            let level = me(g.as_ref(), dino)["level"].as_u64().unwrap();
+            let mut query = json!({"type": "can_split", "x": 4, "y": 8, "level": 1});
+            if !omitted {
+                query["health"] = Value::Null;
+            }
+            assert_eq!(g.handle_query(dino, &query).unwrap(), json!(true));
+            query["type"] = json!("split");
+            let child = g.apply_action(dino, &query).unwrap();
+            assert_eq!(child["level"], json!(1));
+            assert_eq!(child["health"], json!(health / 2));
+            let original = me(g.as_ref(), dino);
+            assert_eq!(original["level"], json!(level - 1));
+            assert_eq!(original["health"], json!(health - health / 2));
+            assert_eq!(
+                original["health"].as_u64().unwrap() + child["health"].as_u64().unwrap(),
+                health
+            );
+        }
+    }
+}
+
+#[test]
+fn split_rejects_invalid_explicit_health_fields() {
+    let mut g = game();
+    let dino = stacked(g.as_mut(), 2);
+    let before = g.snapshot();
+    for health in [json!(-1), json!(1.5), json!(u64::from(u32::MAX) + 1)] {
+        assert!(
+            g.apply_action(
+                dino,
+                &json!({"type": "split", "x": 3, "y": 7, "level": 1, "health": health})
+            )
+            .is_err()
+        );
+        assert_eq!(g.snapshot(), before);
+    }
+    // Rejected payloads do not use the action budget.
+    split(g.as_mut(), dino, 3, 7, 1, 5).unwrap();
+}
+
+#[test]
+fn merging_uses_current_health_not_the_health_of_fresh_dinos() {
+    let mut g = game();
+    let (dino, enemy) = face_off(g.as_mut());
+    let friend = dino_at(g.as_mut(), 3, 7);
+    walk(
+        g.as_mut(),
+        friend,
+        &[(4, 6), (5, 6), (6, 6), (7, 6), (8, 6)],
+    );
+    attack(g.as_mut(), enemy, dino).unwrap();
+    g.end_step(enemy);
+    let expected = me(g.as_ref(), dino)["health"].as_u64().unwrap()
+        + me(g.as_ref(), friend)["health"].as_u64().unwrap();
+    assert!(expected < u64::from(2 * DINO_HEALTH));
+    merge(g.as_mut(), dino, friend).unwrap();
+    assert_eq!(me(g.as_ref(), dino)["health"], json!(expected));
+}
+
+#[test]
+fn splitting_keeps_the_carried_item_with_the_original_dino() {
+    let mut g = game();
+    let carrier = by_fossil(g.as_mut());
+    grab(g.as_mut(), carrier, 6, 7).unwrap();
+    let carried = held(g.as_ref(), carrier);
+    let friend = dino_at(g.as_mut(), 3, 7);
+    walk(g.as_mut(), friend, &[(4, 6)]);
+    merge(g.as_mut(), carrier, friend).unwrap();
+    g.end_step(carrier);
+    let new = split(g.as_mut(), carrier, 5, 6, 1, 7).unwrap();
+    assert_eq!(held(g.as_ref(), carrier), carried);
+    assert_eq!(new["held"], Value::Null);
 }
 
 #[test]
 fn a_split_refuses_what_the_rules_forbid() {
     let mut g = game();
     let small = dino_at(g.as_mut(), 0, 7);
-    refused(split(g.as_mut(), small, 0, 6, 1), "level 1 dino");
+    refused(split(g.as_mut(), small, 0, 6, 1, 5), "level 1 dino");
     let dino = stacked(g.as_mut(), 2);
     let other = dino_at(g.as_mut(), 3, 9);
-    refused(split(g.as_mut(), LAB0, 3, 7, 1), "only a dino");
-    refused(split(g.as_mut(), dino, 3, 7, 0), "level must be");
-    refused(split(g.as_mut(), dino, 3, 7, 2), "level must be");
-    refused(split(g.as_mut(), dino, 3, 6, 1), "out of range");
-    refused(split(g.as_mut(), dino, 3, 9, 1), "not free");
-    refused(split(g.as_mut(), dino, 2, 8, 1), "not free");
-    refused(split(g.as_mut(), dino, 99, 8, 1), "out of range");
+    refused(split(g.as_mut(), LAB0, 3, 7, 1, 5), "only a dino");
+    refused(split(g.as_mut(), dino, 3, 7, 0, 5), "level must be");
+    refused(split(g.as_mut(), dino, 3, 7, 2, 5), "level must be");
+    refused(split(g.as_mut(), dino, 3, 6, 1, 5), "out of range");
+    refused(split(g.as_mut(), dino, 3, 9, 1, 5), "not free");
+    refused(split(g.as_mut(), dino, 2, 8, 1, 5), "not free");
+    refused(split(g.as_mut(), dino, 99, 8, 1, 5), "out of range");
+    for health in [0, 20, 21, u64::from(u32::MAX)] {
+        let before = g.snapshot();
+        refused(split(g.as_mut(), dino, 3, 7, 1, health), "health must be");
+        assert_eq!(
+            g.snapshot(),
+            before,
+            "a refused split must not change state"
+        );
+    }
     assert_eq!(me(g.as_ref(), dino)["level"], json!(2));
     assert_eq!(item(g.as_ref(), dino, 3, 9)["id"], json!(other.0));
     // None of that used the split.
-    split(g.as_mut(), dino, 3, 7, 1).unwrap();
+    split(g.as_mut(), dino, 3, 7, 1, 5).unwrap();
 }
 
 #[test]

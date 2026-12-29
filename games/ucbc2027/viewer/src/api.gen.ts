@@ -80,6 +80,11 @@ export type Action =
       type: "merge";
     }
   | {
+      /**
+       * Explicit health allocation; the original keeps the remainder, both at least 1.
+       * Omit or use null to split health evenly; the original keeps any odd point.
+       */
+      health?: number | null;
       level: number;
       type: "split";
       x: number;

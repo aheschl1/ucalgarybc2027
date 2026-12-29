@@ -144,6 +144,9 @@ impl Ucbc2027 {
         if dino.pos.dist(other.pos) > dino.stats().action_range {
             return Err(invalid("out of range"));
         }
+        if dino.level.checked_add(other.level).is_none() {
+            return Err(invalid("combined level exceeds the supported limit"));
+        }
         Ok(())
     }
 
@@ -156,7 +159,10 @@ impl Ucbc2027 {
         let from = dino.pos;
         dino.pos = at;
         dino.level += level;
-        dino.health = (dino.health + health).min(rules::DINO_MAX_HEALTH);
+        dino.health = dino
+            .health
+            .saturating_add(health)
+            .min(rules::DINO_MAX_HEALTH);
         let left = match held {
             Some(_) => std::mem::replace(&mut dino.held, held),
             None => None,
@@ -182,6 +188,12 @@ impl Ucbc2027 {
                 "the new dino's level must be at least 1 and below this dino's",
             ));
         }
+        let health = target.health.unwrap_or(dino.health / 2);
+        if health == 0 || health >= dino.health {
+            return Err(invalid(
+                "the new dino's health must be at least 1 and below this dino's current health",
+            ));
+        }
         let at = target.at();
         if dino.pos.dist(at) > dino.stats().action_range {
             return Err(invalid("out of range"));
@@ -200,8 +212,10 @@ impl Ucbc2027 {
         self.check_split(bot, target)?;
         let team = self.bots[bot].team();
         let dino = self.bots[bot].as_dino_mut().expect("checked above");
-        let health = dino.health;
         dino.level -= target.level;
+        let health = target.health.unwrap_or(dino.health / 2);
+        // Default to an even split, with any odd point retained by the original.
+        dino.health -= health;
         let at = target.at();
         let new = Dino {
             pos: at,
@@ -249,7 +263,7 @@ impl Ucbc2027 {
         self.check_attack(bot, target)?;
         let team = self.bots[bot].team();
         let level = |id| self.bots[id].as_dino().expect("checked above").level;
-        let damage = damage::damage(level(bot), level(target)); /// use damage formula
+        let damage = damage::damage(level(bot), level(target)); // use damage formula
         self.state.team_mut(team).bones -= rules::ATTACK_COST;
         self.turn.attacks += 1;
         let other = self.bots[target].as_dino_mut().expect("checked above");

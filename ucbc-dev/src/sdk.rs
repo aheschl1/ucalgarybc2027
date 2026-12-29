@@ -557,7 +557,14 @@ pub fn generate(api: &GameApi) -> Result<String, String> {
         let params: Vec<String> = m
             .params
             .iter()
-            .map(|p| format!("{}: {}", p.name, py_type(&p.ty)))
+            .map(|p| {
+                let default = if matches!(p.ty, Ty::Optional(_)) {
+                    " = None"
+                } else {
+                    ""
+                };
+                format!("{}: {}{default}", p.name, py_type(&p.ty))
+            })
             .collect();
         let _ = write!(out, "\n    def {}(self", m.name);
         for p in &params {
@@ -670,6 +677,15 @@ mod tests {
         );
         // Only argument types are encoded.
         assert_eq!(py.matches("def _to(").count(), 1, "{py}");
+    }
+
+    #[test]
+    fn optional_method_arguments_default_to_none_after_required_arguments() {
+        let mut api = api();
+        api.action["oneOf"][0]["properties"]["amount"] = json!({"type": ["integer", "null"]});
+        let py = generate(&api).unwrap();
+        assert!(py.contains("def go(self, how: Kind, amount: int | None = None) -> Went:"));
+        assert!(py.contains("\"amount\": None if amount is None else amount"));
     }
 
     #[test]

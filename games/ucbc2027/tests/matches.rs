@@ -78,6 +78,37 @@ impl<const FAIL: bool> Bot for Spawner<FAIL> {
 #[derive(Default)]
 struct Failing;
 
+/// Spawn two adjacent dinos, merge them, then split with an uneven health allocation.
+#[derive(Default)]
+struct Splitter;
+
+impl Bot for Splitter {
+    fn step(&mut self, ctx: &mut StepCtx<'_>) -> StepResult {
+        let unit = me(ctx);
+        if unit["type"] == "lab" {
+            if ctx.tick <= 1 {
+                let (x, y) = beside(&unit);
+                ctx.act(&json!({"type": "spawn", "x": x, "y": y + u64::from(ctx.tick)}))
+                    .unwrap();
+            }
+        } else if ctx.tick == 1 {
+            let x = unit["pos"]["x"].as_u64().unwrap();
+            let y = unit["pos"]["y"].as_u64().unwrap();
+            let other = ctx
+                .query(&json!({"type": "item", "x": x, "y": y + 1}))
+                .unwrap();
+            ctx.act(&json!({"type": "merge", "bot_id": other["id"]}))
+                .unwrap();
+        } else if ctx.tick == 2 {
+            let x = unit["pos"]["x"].as_u64().unwrap();
+            let y = unit["pos"]["y"].as_u64().unwrap();
+            ctx.act(&json!({"type": "split", "x": x, "y": y - 1, "level": 1, "health": 7}))
+                .unwrap();
+        }
+        StepResult::ok()
+    }
+}
+
 impl Bot for Failing {
     fn step(&mut self, _ctx: &mut StepCtx<'_>) -> StepResult {
         StepResult::failed(BotFailure::exception("RuntimeError", "I give up"))
@@ -200,6 +231,28 @@ fn a_failed_dino_leaves_the_board() {
     // Team 0's lab spawned on the freed tile at tick 2; the bots assert the rest.
     assert_eq!(dinos(&set.ticks[2].state_after).len(), 2);
     assert!(set.ticks[2].steps.iter().all(|s| s.failure.is_none()));
+}
+
+#[test]
+fn a_split_dino_waits_until_the_next_tick_and_keeps_its_allocated_health() {
+    let replay = run(vec![team::<Splitter>("a"), team::<Noop>("b")], 1).unwrap();
+    let set = &replay.sets[0];
+    let merged = dinos(&set.ticks[1].state_after);
+    assert_eq!(merged.len(), 1);
+    assert_eq!(merged[0]["health"], json!(20));
+    let split = dinos(&set.ticks[2].state_after);
+    assert_eq!(split.len(), 2);
+    assert_eq!(split[0]["health"], json!(13));
+    assert_eq!(split[1]["health"], json!(7));
+    let new_id = split[1]["id"].as_u64().unwrap();
+    assert!(set.ticks[2].steps.iter().all(|step| step.bot.0 != new_id));
+    assert_eq!(set.ticks[3].steps.last().unwrap().bot.0, new_id);
+    assert!(
+        set.ticks
+            .iter()
+            .flat_map(|tick| &tick.steps)
+            .all(|step| step.failure.is_none())
+    );
 }
 
 #[test]

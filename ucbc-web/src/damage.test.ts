@@ -4,6 +4,7 @@ import { ALGORITHMS, calculateCustomDamage, calculateDamage, mergedHealth, type 
 const input: DamageInput = {
   attackerLevel: 5, attackerHealth: 40, attack: 7, attackBuff: 3,
   receiverLevel: 3, receiverHealth: 20, defenseBuff: 4,
+  baseDefense: 3, defenseScale: 10,
 };
 
 describe("Old (2026-11-14)", () => {
@@ -21,6 +22,9 @@ describe("Old (2026-11-14)", () => {
 });
 
 describe("custom formulas", () => {
+  it("exposes independent armor and scaling in custom formulas", () => {
+    expect(calculateCustomDamage("max(1, floor((A + B) * K / (K + R + F)))", input).damage).toBe(5);
+  });
   it("exposes all combat stats including both health values", () => {
     expect(calculateCustomDamage("A + B + L + X + F + D + AH + RH", input).damage).toBe(84);
   });
@@ -38,6 +42,25 @@ describe("custom formulas", () => {
 });
 
 describe("proposed formulas", () => {
+  it("uses independent base defense and floors revised multiplicative damage", () => {
+    expect(calculateDamage("revisedMultiplicative", input).damage).toBe(5);
+    expect(calculateDamage("revisedMultiplicative", { ...input, baseDefense: 0, defenseBuff: 0 }).damage).toBe(10);
+    expect(calculateDamage("revisedMultiplicative", { ...input, attack: 0, attackBuff: 0 }).damage).toBe(1);
+  });
+
+  it("never increases revised damage when defense or defense bonuses increase", () => {
+    const baseline = calculateDamage("revisedMultiplicative", input).damage;
+    for (let extra = 0; extra <= 100; extra++) {
+      expect(calculateDamage("revisedMultiplicative", { ...input, baseDefense: input.baseDefense + extra }).damage).toBeLessThanOrEqual(baseline);
+      expect(calculateDamage("revisedMultiplicative", { ...input, defenseBuff: input.defenseBuff + extra }).damage).toBeLessThanOrEqual(baseline);
+      expect(calculateDamage("revisedMultiplicative", { ...input, attackBuff: input.attackBuff + extra }).damage).toBeGreaterThanOrEqual(baseline);
+    }
+  });
+
+  it("makes armor less effective with a larger K and ignores the absolute level gap", () => {
+    expect(calculateDamage("revisedMultiplicative", { ...input, defenseScale: 100 }).damage).toBe(9);
+    expect(calculateDamage("revisedMultiplicative", { ...input, attackerLevel: 100, receiverLevel: 1 }).damage).toBe(5);
+  });
   it("takes the absolute value of the entire defense expression", () => {
     expect(calculateDamage("rpg", input).defense).toBe(2);
     expect(calculateDamage("rpg", { ...input, attackerLevel: 1 }).defense).toBe(6);

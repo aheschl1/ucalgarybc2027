@@ -4,6 +4,37 @@ import { afterEach, expect, it } from "vitest";
 import DamageCalculator from "./DamageCalculator";
 
 afterEach(cleanup);
+it("offers revised multiplicative defense with independent armor and scaling", () => {
+  render(<DamageCalculator />);
+  fireEvent.change(screen.getByLabelText("Algorithm"), { target: { value: "revisedMultiplicative" } });
+  fireEvent.change(screen.getByLabelText("Attacker attack stat"), { target: { value: "20" } });
+  fireEvent.change(screen.getByLabelText("Receiver level"), { target: { value: "3" } });
+  expect((screen.getByLabelText("Receiver base defense") as HTMLInputElement).value).toBe("3");
+  fireEvent.change(screen.getByLabelText("Receiver base defense"), { target: { value: "10" } });
+  fireEvent.change(screen.getByLabelText("Defense artifact buff"), { target: { value: "5" } });
+  fireEvent.change(screen.getByLabelText("Defense scaling constant (K)"), { target: { value: "10" } });
+  fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
+  expect(screen.getByRole("heading", { name: "Result · Revised multiplicative defense" })).toBeTruthy();
+  expect(screen.getByText("Receiver: 30 → 22 health. Receiver survives.")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Defense scaling constant (K)"), { target: { value: "5" } });
+  expect(screen.queryByText("Actual health lost")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
+  expect(screen.getByText("Receiver: 30 → 25 health. Receiver survives.")).toBeTruthy();
+});
+
+it("requires positive integer K and nonnegative base defense", () => {
+  render(<DamageCalculator />);
+  for (const [label, value] of [["Defense scaling constant (K)", "0"],
+    ["Defense scaling constant (K)", "1.5"], ["Receiver base defense", "-1"]]) {
+    const field = screen.getByLabelText(label!) as HTMLInputElement;
+    fireEvent.change(field, { target: { value } });
+    expect(field.checkValidity()).toBe(false);
+    fireEvent.submit(field.closest("form")!);
+    expect(screen.queryByText("Actual health lost")).toBeNull();
+    fireEvent.change(field, { target: { value: "1" } });
+  }
+});
+
 // i think this is how you do it?
 it("evaluates custom formulas using current stats and compares against presets", () => {
   render(<DamageCalculator />);
@@ -13,7 +44,7 @@ it("evaluates custom formulas using current stats and compares against presets",
   fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
   expect(screen.getByRole("heading", { name: "Result · Custom" })).toBeTruthy();
   expect(screen.getByText("Receiver: 10 → 4 health. Receiver survives.")).toBeTruthy();
-  expect(screen.getAllByRole("row")).toHaveLength(7);
+  expect(screen.getAllByRole("row")).toHaveLength(8);
 });
 
 it("shows custom formula errors and areas", () => {
@@ -49,14 +80,14 @@ it("inserts variables at the cursor and loads editable examples", () => {
   expect(screen.queryByText("Actual health lost")).toBeNull();
 });
 
-it("calculates on submission and compares all five algorithms", () => {
+it("calculates on submission and compares all six algorithms", () => {
   render(<DamageCalculator />);
   expect(screen.queryByText("Damage per hit")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
   const result = screen.getByRole("heading", { name: "Result · Old (2026-11-14)" }).closest("section")!;
   expect(within(result).getAllByText("2")).toHaveLength(2);
   expect(within(result).getByText("Receiver: 10 → 8 health. Receiver survives.")).toBeTruthy();
-  expect(screen.getAllByRole("row")).toHaveLength(6);
+  expect(screen.getAllByRole("row")).toHaveLength(7);
 });
 
 it("presets stats on level changes, allows overrides, and clears stale results", () => {

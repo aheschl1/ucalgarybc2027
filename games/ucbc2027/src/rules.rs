@@ -2,8 +2,9 @@ use std::num::NonZeroU32;
 
 use crate::damage::DamageAlgorithm;
 
-// Change this one line to switch live combat. Formulas are in damage.rs.
+// Change this one line to switch live combat. Formulas are in damage.rs. VERY IMPORTANT
 pub const DAMAGE_ALGORITHM: DamageAlgorithm = DamageAlgorithm::Old;
+
 // Revised multiplicative armor scaling; must be positive. Calculator default: 10.
 pub const DEFENSE_SCALE: NonZeroU32 = NonZeroU32::new(10).unwrap();
 

@@ -5,6 +5,7 @@ import { dino, Sprite } from "./Tiles";
 import { Button, Card, Field, Input, Page, Select, Table } from "./ui";
 
 // each dino should have a level and health
+// `attack` is the base stat: attack for the attacker, defense for the receiver.
 type DinoFields = { level: string; health: string; attack: string; buff: string };
 const fresh = (): DinoFields => ({ level: "1", health: "10", attack: "1", buff: "0" });
 const format = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 4 });
@@ -35,20 +36,20 @@ function Combatant({ receiver, value, onChange }: {
           <Input type="number" required min={0} max={50} step="any" value={value.health}
             onChange={(event) => onChange({ ...value, health: event.target.value })} />
         </Field>
-        {!receiver && (
-          <Field label="Attacker attack stat">
-            <Input type="number" required min={0} max={1000000} step="any" value={value.attack}
-              onChange={(event) => onChange({ ...value, attack: event.target.value })} />
-          </Field>
-        )}
+        <Field label={receiver ? "Receiver base defense" : "Attacker attack stat"}>
+          <Input type="number" required min={0} max={1000000} step="any" value={value.attack}
+            onChange={(event) => onChange({ ...value, attack: event.target.value })} />
+        </Field>
         <Field label={receiver ? "Defense artifact buff" : "Attack artifact buff"}>
           <Input type="number" required min={0} max={1000000} step="any" value={value.buff}
             onChange={(event) => onChange({ ...value, buff: event.target.value })} />
         </Field>
       </div>
       <p className="mt-4 text-xs leading-relaxed text-muted">
-        Changing level presets health to min(level × 10, 50){!receiver && " and attack stat to level"}.
-        Override health for prior damage or splits.{!receiver && " Attacker health only affects custom formulas that use AH."}
+        Changing level presets health to min(level × 10, 50) and {receiver ? "base defense" : "attack stat"} to level.
+        {" "}Override health for prior damage or splits.
+        {receiver ? " Base defense is used only by Revised multiplicative defense and custom formulas using R."
+          : " Attacker health only affects custom formulas that use AH."}
       </p>
     </Card>
   );
@@ -59,6 +60,8 @@ export default function DamageCalculator() {
   const [attacker, setAttacker] = useState(fresh);
   const [receiver, setReceiver] = useState(fresh);
   const [algorithm, setAlgorithm] = useState<Algorithm | "custom">("old");
+  // Match games/ucbc2027/src/rules.rs::DEFENSE_SCALE. A starting value, not a balance guarantee.
+  const [defenseScale, setDefenseScale] = useState("10");
   // Start with a  base formula
   const [formula, setFormula] = useState("A * 1.5 + B - abs(L - X - F)");
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +88,7 @@ export default function DamageCalculator() {
       attackerLevel: Number(attacker.level), attackerHealth: Number(attacker.health),
       attack: Number(attacker.attack), attackBuff: Number(attacker.buff),
       receiverLevel: Number(receiver.level), receiverHealth: Number(receiver.health), defenseBuff: Number(receiver.buff),
+      baseDefense: Number(receiver.attack), defenseScale: Number(defenseScale),
     };
     try {
       // do algorithms through the parser; built-ins use the shared damage one
@@ -115,6 +119,16 @@ export default function DamageCalculator() {
               </Select>
             </Field>
           </div>
+          <div className="mt-4 max-w-md">
+            <Field label="Defense scaling constant (K)">
+              <Input type="number" required min={1} max={1000000} step={1} value={defenseScale}
+                onChange={(event) => setDefenseScale(event.target.value)} />
+            </Field>
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              Used only by Revised multiplicative defense and custom formulas using K. Higher K reduces
+              the effect of armor. The engine defaults to K = 10, with base attack and base defense equal to level.
+            </p>
+          </div>
           {/* Custom mode has an editor; built-in modes show the formula itself. */}
           {algorithm === "custom" ? (
             <CustomFormula value={formula} error={error} onChange={(value) => { setFormula(value); clearResult(); }} />
@@ -127,11 +141,12 @@ export default function DamageCalculator() {
             X = receiver level;<br />
             F = defense artifact buff;<br />
             D = |attacker level − receiver level − F|.<br />
-            Both multiplicative formulas use this same D;<br />
-            the second also subtracts F at the end.
+            The original two multiplicative formulas use D; the second also subtracts F at the end.<br />
+            Revised multiplicative defense instead uses R = receiver base defense and K = positive scaling constant.
+            It has a minimum damage of 1 and never uses the absolute level gap as armor.
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted">
-            {algorithm === "old" ? "Old exactly follows rules.rs and ignores attack stat and both artifact buffs. " : ""}
+            {algorithm === "old" ? "Old matches damage.rs::old_damage and ignores attack stat and both artifact buffs. " : ""}
             All algorithms floor damage to a whole number. Negative damage is forced to 0 as to not heal the enemy.
             Remaining health never drops below 0.
           </p>

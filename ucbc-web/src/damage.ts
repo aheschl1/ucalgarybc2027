@@ -1,12 +1,14 @@
 import { evaluateExpression } from "./expression";
 
-/** Calculator-only proposals. The engine's combat rules are not changed here. */
+/** Mirrors the selectable formulas in games/ucbc2027/src/damage.rs.
+ * Calculator selection never changes the live engine's algorithm. */
 export const ALGORITHMS = [
   { id: "old", name: "Old (2026-11-14)", formula: "Equal levels: 2; higher attacker: gap²; lower attacker: floor(gap² / 2). Minimum 1." },
   { id: "rpg", name: "Standard RPG", formula: "floor(A × 1.5 + B − D)" },
   { id: "subtractive", name: "Subtractive defense", formula: "max(1, floor(A + B − D))" },
   { id: "multiplicative", name: "Multiplicative defense", formula: "floor((A + B) × X / (X + D))" },
   { id: "multiplicative2", name: "Multiplicative defense 2", formula: "floor(A × X / (X + D) + B − F)" },
+  { id: "revisedMultiplicative", name: "Revised multiplicative defense", formula: "max(1, floor((A + B) × K / (K + R + F)))" },
 ] as const;
 
 export type Algorithm = (typeof ALGORITHMS)[number]["id"];
@@ -15,6 +17,7 @@ export const CUSTOM_VARIABLES = [
   ["A", "Attacker attack stat"], ["B", "Attack artifact buff"],
   ["L", "Attacker level"], ["X", "Receiver level"],
   ["F", "Defense artifact buff"], ["D", "abs(L - X - F)"],
+  ["R", "Receiver base defense"], ["K", "Defense scaling constant (positive)"],
   ["AH", "Attacker health"], ["RH", "Receiver health"],
 ] as const;
 
@@ -26,6 +29,8 @@ export interface DamageInput {
   receiverLevel: number;
   receiverHealth: number;
   defenseBuff: number;
+  baseDefense: number;
+  defenseScale: number;
 }
 
 /** Fresh dinos merged together, not a universal level-to-health mapping. */
@@ -39,7 +44,7 @@ export function calculateDamage(algorithm: Algorithm, input: DamageInput) {
   let rawDamage: number;
   switch (algorithm) {
     case "old": {
-      // games/ucbc2027/src/rules.rs::damage, as of 2026-11-14.
+      // games/ucbc2027/src/damage.rs::old_damage, originally from 2026-11-14 rules.rs.
       const gapSquared = (attackerLevel - receiverLevel) ** 2;
       rawDamage = Math.max(1, attackerLevel === receiverLevel ? 2
         : attackerLevel > receiverLevel ? gapSquared : Math.floor(gapSquared / 2));
@@ -57,6 +62,10 @@ export function calculateDamage(algorithm: Algorithm, input: DamageInput) {
     case "multiplicative2":
       rawDamage = Math.floor(attack * receiverLevel / (receiverLevel + defense) + attackBuff - defenseBuff);
       break;
+    case "revisedMultiplicative":
+      rawDamage = Math.max(1, Math.floor((attack + attackBuff) * input.defenseScale
+        / (input.defenseScale + input.baseDefense + defenseBuff)));
+      break;
   }
   return damageResult(rawDamage, input);
 }
@@ -68,6 +77,7 @@ export function calculateCustomDamage(formula: string, input: DamageInput) {
     X: input.receiverLevel, F: input.defenseBuff,
     D: Math.abs(input.attackerLevel - input.receiverLevel - input.defenseBuff),
     AH: input.attackerHealth, RH: input.receiverHealth,
+    R: input.baseDefense, K: input.defenseScale,
   });
   return damageResult(Math.floor(rawDamage), input);
 }

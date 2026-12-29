@@ -65,6 +65,7 @@ pub fn old_damage(attacker_level: u32, target_level: u32) -> u32 {
     bounded(raw.max(i128::from(rules::MIN_DAMAGE)))
 }
 
+/// The live formulas are all in this impl block, but the original formula is still available.
 impl DamageAlgorithm {
     /// Integer arithmetic floors damage deterministically, with wide intermediates.
     /// Levels must be positive for the original multiplicative formulas.

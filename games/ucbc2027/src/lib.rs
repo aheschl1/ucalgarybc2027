@@ -3,6 +3,7 @@
 mod actions;
 mod coord;
 pub mod damage;
+pub mod economy;
 mod game;
 mod grid;
 mod map;

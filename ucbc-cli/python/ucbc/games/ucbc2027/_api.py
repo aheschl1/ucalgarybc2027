@@ -216,6 +216,11 @@ class Ucbc2027Api(Handle):
         reply: int = self._query({"type": "bones"})
         return reply
 
+    def spawn_cost(self) -> int:
+        """Next spawn price based on your living dinos' combined level, excluding labs."""
+        reply: int = self._query({"type": "spawn_cost"})
+        return reply
+
     def fossils(self) -> int:
         reply: int = self._query({"type": "fossils"})
         return reply

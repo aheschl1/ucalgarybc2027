@@ -22,6 +22,11 @@ pub const ATTACK_RANGE: usize = 1;
 pub const EQUAL_LEVEL_DAMAGE: u32 = 2;
 pub const MIN_DAMAGE: u32 = 1;
 pub const SPAWN_COST: u32 = 10;
+/// Combined level of living friendly dinos at which spawn prices start increasing.
+pub const SPAWN_COST_THRESHOLD: u32 = 10;
+/// Each subsequent block of this many living levels shares one price.
+pub const SPAWN_COST_LEVEL_STEP: NonZeroU32 = NonZeroU32::new(2).unwrap();
+pub const SPAWN_COST_INCREMENT: u32 = 5;
 pub const MOVE_RANGE: usize = 1;
 pub const ACTION_RANGE: usize = 1;
 pub const BASE_INCOME: u32 = 1;

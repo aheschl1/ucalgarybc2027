@@ -31,6 +31,10 @@ impl Bot for Noop {
     fn step(&mut self, ctx: &mut StepCtx<'_>) -> StepResult {
         let lab = me(ctx);
         assert_eq!(lab["type"], "lab");
+        assert_eq!(
+            ctx.query(&json!({"type": "spawn_cost"})).unwrap(),
+            json!(10)
+        );
         let at = json!({"type": "environment", "x": lab["origin"]["x"], "y": lab["origin"]["y"]});
         assert_eq!(
             ctx.query(&at).unwrap(),

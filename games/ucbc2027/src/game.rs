@@ -9,6 +9,7 @@ use ucbc_engine::{
 };
 
 use crate::coord::Coord;
+use crate::economy;
 use crate::map::{Environment, Map};
 use crate::state::{Item, State};
 use crate::unit::{Lab, Unit};
@@ -19,6 +20,8 @@ use crate::view::{Dropped, ItemView, Snapshot, Spawned, TeamView, UnitEntry, Uni
 pub enum Queries {
     Me(Request<(), UnitView>),
     Bones(Request<(), u32>),
+    /// Next spawn price based on your living dinos' combined level, excluding labs.
+    SpawnCost(Request<(), u32>),
     Fossils(Request<(), u32>),
     Item(Request<Coord, Option<ItemView>>),
     Environment(Request<Coord, Environment>),
@@ -83,6 +86,23 @@ pub(crate) struct Turn {
 }
 
 impl Ucbc2027 {
+    /// Derive from live bots so every removal path immediately updates pricing,
+    /// without keeping a separate counter in sync across deaths, merges, and splits.
+    pub(crate) fn spawn_cost(&self, team: TeamId) -> u32 {
+        let army_level = self
+            .bots
+            .ids()
+            .into_iter()
+            .map(|id| &self.bots[id])
+            .filter(|bot| bot.team() == team)
+            .filter_map(|bot| bot.as_dino())
+            .filter(|dino| dino.health > 0)
+            .fold(0u64, |total, dino| {
+                total.saturating_add(u64::from(dino.level))
+            });
+        economy::spawn_cost(army_level)
+    }
+
     pub(crate) fn item_view(&self, item: Item) -> ItemView {
         match item {
             Item::Dino(id) => {
@@ -215,6 +235,7 @@ impl Game for Ucbc2027 {
         match query {
             Queries::Me(q) => Ok(q.reply(self.unit_view(bot))),
             Queries::Bones(q) => Ok(q.reply(self.state.team(self.bots[bot].team()).bones)),
+            Queries::SpawnCost(q) => Ok(q.reply(self.spawn_cost(self.bots[bot].team()))),
             Queries::Fossils(q) => Ok(q.reply(self.state.team(self.bots[bot].team()).fossils)),
             Queries::Item(q) => {
                 let item = self.state.items.get(*q).ok_or_else(|| off_board(*q))?;

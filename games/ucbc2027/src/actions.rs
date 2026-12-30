@@ -31,11 +31,13 @@ impl Ucbc2027 {
         if !self.state.is_free(at) {
             return Err(invalid("the tile is not free"));
         }
-        if self.state.team(team).bones < rules::SPAWN_COST {
+        let cost = self.spawn_cost(team);
+        if self.state.team(team).bones < cost {
             return Err(invalid("not enough bones"));
         }
-        self.state.team_mut(team).bones -= rules::SPAWN_COST;
-        let id = self.bots.spawn(team, Unit::Dino(Dino::new(at)));
+        let dino = Dino::new(at);
+        self.state.team_mut(team).bones -= cost;
+        let id = self.bots.spawn(team, Unit::Dino(dino));
         self.state.items[at] = Some(Item::Dino(id));
         self.turn.spawned = true;
         Ok(Spawned { bot_id: id.0, at })

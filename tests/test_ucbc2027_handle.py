@@ -128,6 +128,19 @@ def test_split_and_can_split_send_the_chosen_level_and_health() -> None:
     ]
 
 
+def test_spawn_cost_queries_the_price_without_spending_bones() -> None:
+    calls: list[dict[str, Any]] = []
+
+    def bridge(name: str, payload: dict[str, Any]) -> dict[str, Any]:
+        assert name == "query"
+        calls.append(payload)
+        return {"ok": 15}
+
+    handle = Ucbc2027Handle(Identity(2, 0, "a", 0, "ucbc2027"), bridge)
+    assert handle.spawn_cost() == 15
+    assert calls == [{"type": "spawn_cost"}]
+
+
 def test_split_and_can_split_allow_omitting_health_for_an_even_split() -> None:
     calls: list[dict[str, Any]] = []
 

@@ -149,6 +149,9 @@ fn split(
 fn stacked(game: &mut dyn DynGame, level: u32) -> BotId {
     let dino = dino_at(game, 3, 8);
     for _ in 1..level {
+        while bones(game, LAB0) < spawn_cost(game, LAB0) {
+            game.end_tick();
+        }
         let other = dino_at(game, 3, 7);
         merge(game, dino, other).unwrap();
         game.end_step(dino);
@@ -178,6 +181,13 @@ fn me(game: &dyn DynGame, bot: BotId) -> Value {
 
 fn bones(game: &dyn DynGame, bot: BotId) -> u64 {
     game.handle_query(bot, &json!({"type": "bones"}))
+        .unwrap()
+        .as_u64()
+        .unwrap()
+}
+
+fn spawn_cost(game: &dyn DynGame, bot: BotId) -> u64 {
+    game.handle_query(bot, &json!({"type": "spawn_cost"}))
         .unwrap()
         .as_u64()
         .unwrap()
@@ -220,6 +230,138 @@ fn a_refused_spawn_spends_nothing() {
     assert_eq!(bones(g.as_ref(), LAB0), before);
     // The turn was not used up either.
     spawn(g.as_mut(), LAB0, 0, 6).unwrap();
+}
+
+#[test]
+fn spawn_prices_follow_combined_living_levels_and_are_team_specific() {
+    let mut g = game();
+    assert_eq!(spawn_cost(g.as_ref(), LAB0), 10);
+    let anchor = stacked(g.as_mut(), 9);
+    assert_eq!(spawn_cost(g.as_ref(), LAB0), 10);
+    assert_eq!(spawn_cost(g.as_ref(), anchor), 10);
+    for expected in [10, 15, 15, 20, 20, 25, 25] {
+        assert_eq!(spawn_cost(g.as_ref(), LAB0), expected);
+        assert_eq!(spawn_cost(g.as_ref(), LAB1), 10);
+        while bones(g.as_ref(), LAB0) < expected {
+            g.end_tick();
+        }
+        let before = bones(g.as_ref(), LAB0);
+        let child = dino_at(g.as_mut(), 3, 7);
+        assert_eq!(bones(g.as_ref(), LAB0), before - expected);
+        let quoted = spawn_cost(g.as_ref(), LAB0);
+        merge(g.as_mut(), anchor, child).unwrap();
+        assert_eq!(spawn_cost(g.as_ref(), anchor), quoted);
+        g.end_step(anchor);
+        go(g.as_mut(), anchor, 3, 8).unwrap();
+        g.end_step(anchor);
+    }
+    assert_eq!(spawn_cost(g.as_ref(), LAB0), 30);
+    // A new set starts at the base price again.
+    let fresh = game();
+    assert_eq!(spawn_cost(fresh.as_ref(), LAB0), 10);
+    assert_eq!(spawn_cost(fresh.as_ref(), LAB1), 10);
+}
+
+#[test]
+fn rejected_spawns_neither_charge_nor_advance_the_price_schedule() {
+    let mut g = game();
+    let anchor = stacked(g.as_mut(), 10);
+    assert_eq!(bones(g.as_ref(), LAB0), 0);
+    for _ in 0..10 {
+        g.end_tick();
+    }
+    // The old base cost would be affordable, but the new price is 15.
+    assert_eq!(bones(g.as_ref(), LAB0), 10);
+    let before = g.snapshot();
+    refused(spawn(g.as_mut(), LAB0, 3, 7), "not enough bones");
+    refused(spawn(g.as_mut(), LAB0, 3, 8), "not free");
+    refused(spawn(g.as_mut(), LAB0, 99, 7), "next to the lab");
+    refused(spawn(g.as_mut(), anchor, 3, 7), "only a lab");
+    assert_eq!(g.snapshot(), before);
+    assert_eq!(spawn_cost(g.as_ref(), LAB0), 15);
+    for _ in 0..5 {
+        g.end_tick();
+    }
+    let first = spawn(g.as_mut(), LAB0, 3, 7).unwrap();
+    let before = g.snapshot();
+    refused(spawn(g.as_mut(), LAB0, 0, 7), "already spawned");
+    assert_eq!(g.snapshot(), before);
+    assert_eq!(spawn_cost(g.as_ref(), LAB0), 15);
+    g.end_step(LAB0);
+    merge(g.as_mut(), anchor, BotId(first["bot_id"].as_u64().unwrap())).unwrap();
+    g.end_step(anchor);
+    go(g.as_mut(), anchor, 3, 8).unwrap();
+    g.end_step(anchor);
+    while bones(g.as_ref(), LAB0) < 15 {
+        g.end_tick();
+    }
+    dino_at(g.as_mut(), 3, 7);
+    assert_eq!(spawn_cost(g.as_ref(), LAB0), 20);
+}
+
+#[test]
+fn merging_and_splitting_preserve_prices_while_bot_removal_makes_replacements_cheaper() {
+    let mut g = game();
+    let anchor = stacked(g.as_mut(), 10);
+    let child = split(g.as_mut(), anchor, 3, 7, 1, 10).unwrap();
+    assert_eq!(spawn_cost(g.as_ref(), LAB0), 15);
+    assert_eq!(
+        spawn_cost(g.as_ref(), BotId(child["id"].as_u64().unwrap())),
+        15
+    );
+    g.end_step(anchor);
+    merge(g.as_mut(), anchor, BotId(child["id"].as_u64().unwrap())).unwrap();
+    assert_eq!(spawn_cost(g.as_ref(), LAB0), 15);
+    g.end_step(anchor);
+    g.bot_failed(anchor, &BotFailure::exception("test", "remove merged dino"));
+    assert_eq!(spawn_cost(g.as_ref(), LAB0), 10);
+    // Even after substantial past production, an empty army gets the base price.
+    for _ in 0..2 {
+        while bones(g.as_ref(), LAB0) < 10 {
+            g.end_tick();
+        }
+        let before = bones(g.as_ref(), LAB0);
+        let dino = dino_at(g.as_mut(), 3, 7);
+        assert_eq!(bones(g.as_ref(), LAB0), before - 10);
+        g.bot_failed(dino, &BotFailure::exception("test", "remove dino"));
+        assert_eq!(spawn_cost(g.as_ref(), LAB0), 10);
+    }
+}
+
+#[test]
+fn combat_losses_reduce_spawn_cost_but_nonlethal_damage_does_not() {
+    let mut g = game();
+    let anchor = stacked(g.as_mut(), 12);
+    let child = split(g.as_mut(), anchor, 3, 7, 4, 2).unwrap();
+    let target = BotId(child["id"].as_u64().unwrap());
+    g.end_step(anchor);
+    assert_eq!(spawn_cost(g.as_ref(), LAB0), 20);
+    let spawned = spawn(g.as_mut(), LAB1, 12, 6).unwrap();
+    let enemy = BotId(spawned["bot_id"].as_u64().unwrap());
+    g.end_step(LAB1);
+    walk(
+        g.as_mut(),
+        enemy,
+        &[
+            (11, 6),
+            (10, 6),
+            (9, 6),
+            (8, 6),
+            (7, 6),
+            (6, 6),
+            (5, 6),
+            (4, 6),
+        ],
+    );
+    attack(g.as_mut(), enemy, target).unwrap();
+    assert_eq!(me(g.as_ref(), target)["health"], json!(1));
+    assert_eq!(spawn_cost(g.as_ref(), LAB0), 20);
+    g.end_step(enemy);
+    attack(g.as_mut(), enemy, target).unwrap();
+    assert!(g.team_of(target).is_none());
+    assert_eq!(me(g.as_ref(), anchor)["level"], json!(8));
+    assert_eq!(spawn_cost(g.as_ref(), LAB0), 10);
+    assert_eq!(spawn_cost(g.as_ref(), LAB1), 10);
 }
 
 #[test]

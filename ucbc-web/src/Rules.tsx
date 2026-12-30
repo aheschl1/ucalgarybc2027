@@ -151,7 +151,7 @@ export default function Rules() {
             </div>
             <div>
               <b>10</b>
-              <span>to spawn, +5% each time</span>
+              <span>base spawn cost</span>
             </div>
             <div>
               <b>5</b>
@@ -163,6 +163,13 @@ export default function Rules() {
         <Section id="dinos" title="Dinos">
           <p>
             The lab can spawn a level 1 dino with 10 health on any free tile around it.
+          </p>
+          <p>
+            Spawn price depends on the combined level of your living dinos, excluding the lab.
+            At 0–9 total levels, a spawn costs 10 bones; at 10–11 it costs 15; at 12–13 it costs 20,
+            and so on, adding 5 bones per 2 levels. Deaths lower the total and can make replacements
+            cheaper. Merging and splitting preserve the total, so they do not change the price.
+            Your bot can query <code>spawn_cost()</code> before spending bones.
           </p>
           <Tiles
             rows={[".+ .+ .+ .+", ".+ A  _  .+", ".+ _  _  .+", ".+ .+ .+ .+"]}

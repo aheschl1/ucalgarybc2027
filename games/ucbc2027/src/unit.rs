@@ -39,17 +39,21 @@ impl Unit {
         }
     }
 
-    /// Whether `at` is within its vision
-    pub fn sees(&self, at: Coord) -> bool {
-        let dist = match self {
+    /// Distance to the nearest tile of this unit's footprint.
+    pub fn distance_from(&self, at: Coord) -> usize {
+        match self {
             Unit::Lab(lab) => lab_footprint(lab.origin)
                 .into_iter()
                 .map(|c| c.dist(at))
                 .min()
                 .expect("a lab has tiles"),
             Unit::Dino(dino) => dino.pos.dist(at),
-        };
-        dist <= self.vision()
+        }
+    }
+
+    /// Whether `at` is within its vision.
+    pub fn sees(&self, at: Coord) -> bool {
+        self.distance_from(at) <= self.vision()
     }
 }
 
@@ -144,6 +148,24 @@ mod tests {
         assert!(lab.sees(Coord::new(6, 6)));
         assert!(!lab.sees(Coord::new(0, 4)));
         assert!(!lab.sees(Coord::new(7, 4)));
+    }
+
+    #[test]
+    fn lab_distance_uses_the_whole_footprint_including_far_edges_and_corners() {
+        let lab = Unit::Lab(Lab::new(Coord::new(3, 3)));
+        for at in lab_footprint(Coord::new(3, 3)) {
+            assert_eq!(lab.distance_from(at), 0);
+        }
+        for at in [
+            Coord::new(2, 2),
+            Coord::new(5, 2),
+            Coord::new(2, 5),
+            Coord::new(5, 5),
+            Coord::new(5, 4),
+        ] {
+            assert_eq!(lab.distance_from(at), 1);
+        }
+        assert_eq!(lab.distance_from(Coord::new(6, 4)), 2);
     }
 
     #[test]

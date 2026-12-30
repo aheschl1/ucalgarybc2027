@@ -280,6 +280,17 @@ export default function Rules() {
             per health.
           </p>
           <Rule title="Labs have 100 health. Lose yours and you lose the game." />
+          <p>
+            A lab’s four tiles share one health pool. A dino within attack range of any of those tiles
+            can damage the lab for exactly its own level, ignoring armor, artifacts, and damage buffs.
+            This still costs 5 bones and uses its attack for the turn. At 0 lab health, the attacker’s
+            team wins immediately, regardless of points or remaining ticks.
+          </p>
+          <p>
+            Use <code>lab_id(x, y)</code> on a visible lab tile to find its bot ID, then use
+            <code>can_attack(id)</code> and <code>attack(id)</code>. All four tiles return the same ID;
+            do not assume that a lab’s bot ID equals its team number.
+          </p>
         </Section>
 
         <Section id="vision" title="Vision">

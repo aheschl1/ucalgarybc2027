@@ -73,7 +73,7 @@ pub struct Snapshot {
     pub tick: u32,
     /// Rows of tiles, `environment[y][x]`.
     pub environment: Vec<Vec<Environment>>,
-    /// Live bots in step order.
+    /// Units in step order, including a destroyed lab at zero health in the final snapshot.
     pub units: Vec<UnitEntry>,
     /// Fossils lying on the board.
     pub fossils: Vec<Coord>,

@@ -26,6 +26,8 @@ pub enum Queries {
     Fossils(Request<(), u32>),
     Item(Request<Coord, Option<ItemView>>),
     Environment(Request<Coord, Environment>),
+    /// Bot ID of the lab on a visible lab tile; use it with can_attack/attack.
+    LabId(Request<Coord, u64>),
     Width(Request<(), usize>),
     Height(Request<(), usize>),
     CanMerge(Request<Target, bool>),
@@ -44,10 +46,11 @@ pub enum Action {
     Drop(Request<Coord, Dropped>),
     Merge(Request<Target, UnitView>),
     Split(Request<SplitTarget, UnitView>),
+    /// Attack an enemy dino or lab. Labs take damage equal to attacker level, ignoring buffs.
     Attack(Request<Target, ()>),
 }
 
-/// Another bot, by the id `item` shows on its tile.
+/// Another bot, by the id from `item` for dinos or `lab_id` for labs.
 #[derive(Deserialize, JsonSchema)]
 pub struct Target {
     pub bot_id: u64,
@@ -74,6 +77,8 @@ pub struct Ucbc2027 {
     pub(crate) bots: BotManager<Unit>,
     pub(crate) state: State,
     pub(crate) turn: Turn,
+    /// Latched when a combat hit destroys a lab; later cleanup cannot change the winner.
+    pub(crate) outcome: Option<Outcome>,
     seed: u64,
 }
 
@@ -218,6 +223,7 @@ impl Game for Ucbc2027 {
             bots,
             state: State::new(map),
             turn: Turn::default(),
+            outcome: None,
             seed: setup.seed,
         })
     }
@@ -255,15 +261,43 @@ impl Game for Ucbc2027 {
                 }
                 Ok(q.reply(env))
             }
+            // checks for a lab tile and returns the bot id of the lab on it, if any. The bot must be visible or this doesn't work.
+            Queries::LabId(q) => {
+                let env = self.state.map.env(*q).ok_or_else(|| off_board(*q))?;
+                if !sees(*q) {
+                    return Err(unseen(*q));
+                }
+                let Environment::Lab { team } = env else {
+                    return Err(QueryError::Rejected(format!("{} is not a lab tile", *q)));
+                };
+                let id = self
+                    .bots
+                    .ids()
+                    .into_iter()
+                    .find(|&id| {
+                        self.bots[id].team() == TeamId(team) && self.bots[id].as_lab().is_some()
+                    })
+                    .ok_or_else(|| QueryError::Rejected("no lab at this tile".into()))?;
+                Ok(q.reply(id.0))
+            }
             Queries::Width(q) => Ok(q.reply(self.state.map.width())),
             Queries::Height(q) => Ok(q.reply(self.state.map.height())),
-            Queries::CanMerge(q) => Ok(q.reply(self.check_merge(bot, BotId(q.bot_id)).is_ok())),
-            Queries::CanSplit(q) => Ok(q.reply(self.check_split(bot, *q).is_ok())),
-            Queries::CanAttack(q) => Ok(q.reply(self.check_attack(bot, BotId(q.bot_id)).is_ok())),
+            Queries::CanMerge(q) => Ok(
+                q.reply(self.outcome.is_none() && self.check_merge(bot, BotId(q.bot_id)).is_ok())
+            ),
+            Queries::CanSplit(q) => {
+                Ok(q.reply(self.outcome.is_none() && self.check_split(bot, *q).is_ok()))
+            }
+            Queries::CanAttack(q) => Ok(
+                q.reply(self.outcome.is_none() && self.check_attack(bot, BotId(q.bot_id)).is_ok())
+            ),
         }
     }
 
     fn apply_action(&mut self, bot: BotId, action: Action) -> Result<Answer, ActionError> {
+        if self.outcome.is_some() {
+            return Err(ActionError::SetOver);
+        }
         match action {
             Action::Noop(a) => Ok(a.reply(())),
             Action::Spawn(a) => Ok(a.reply(self.spawn(bot, *a)?)),
@@ -288,6 +322,9 @@ impl Game for Ucbc2027 {
     }
 
     fn end_tick(&mut self) {
+        if self.outcome.is_some() {
+            return;
+        }
         for team in &mut self.state.teams {
             team.bones += team.income();
         }
@@ -295,12 +332,18 @@ impl Game for Ucbc2027 {
     }
 
     fn status(&self) -> GameStatus {
-        GameStatus::InProgress
+        match &self.outcome {
+            Some(outcome) => GameStatus::Complete(outcome.clone()),
+            None => GameStatus::InProgress,
+        }
     }
 
     /// Most points wins, then most fossils currently in the lab, then the highest level dino,
     /// then a coin toss.
     fn tick_limit(&self, _max_ticks: u32) -> Outcome {
+        if let Some(outcome) = &self.outcome {
+            return outcome.clone();
+        }
         let field = self.state.team_ids();
         let field = most(field, |team| self.state.team(team).points());
         if let [winner] = field[..] {

@@ -141,6 +141,29 @@ def test_spawn_cost_queries_the_price_without_spending_bones() -> None:
     assert calls == [{"type": "spawn_cost"}]
 
 
+def test_lab_id_can_be_used_with_existing_attack_methods() -> None:
+    calls: list[tuple[str, dict[str, Any]]] = []
+
+    def bridge(name: str, payload: dict[str, Any]) -> dict[str, Any]:
+        calls.append((name, payload))
+        if payload["type"] == "lab_id":
+            return {"ok": 1}
+        if payload["type"] == "can_attack":
+            return {"ok": True}
+        assert payload["type"] == "attack"
+        return {"ok": None}
+
+    handle = Ucbc2027Handle(Identity(2, 0, "a", 0, "ucbc2027"), bridge)
+    target = handle.lab_id(14, 8)
+    assert handle.can_attack(target)
+    handle.attack(target)
+    assert calls == [
+        ("query", {"type": "lab_id", "x": 14, "y": 8}),
+        ("query", {"type": "can_attack", "bot_id": 1}),
+        ("act", {"type": "attack", "bot_id": 1}),
+    ]
+
+
 def test_split_and_can_split_allow_omitting_health_for_an_even_split() -> None:
     calls: list[dict[str, Any]] = []
 

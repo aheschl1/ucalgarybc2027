@@ -233,6 +233,11 @@ class Ucbc2027Api(Handle):
     def environment(self, x: int, y: int) -> Environment:
         return _from_Environment(self._query({"type": "environment", "x": x, "y": y}))
 
+    def lab_id(self, x: int, y: int) -> int:
+        """Bot ID of the lab on a visible lab tile; use it with can_attack/attack."""
+        reply: int = self._query({"type": "lab_id", "x": x, "y": y})
+        return reply
+
     def width(self) -> int:
         reply: int = self._query({"type": "width"})
         return reply
@@ -294,4 +299,5 @@ class Ucbc2027Api(Handle):
         )
 
     def attack(self, bot_id: int) -> None:
+        """Attack an enemy dino or lab. Labs take damage equal to attacker level, ignoring buffs."""
         self._act({"type": "attack", "bot_id": bot_id})

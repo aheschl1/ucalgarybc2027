@@ -1339,7 +1339,7 @@ fn an_attack_refuses_what_the_rules_forbid() {
     refused(attack(g.as_mut(), ours, ours), "own team");
     refused(attack(g.as_mut(), ours, friend), "own team");
     refused(attack(g.as_mut(), ours, BotId(99)), "no such bot");
-    refused(attack(g.as_mut(), ours, LAB1), "only attack a dino");
+    refused(attack(g.as_mut(), ours, LAB1), "out of range");
     refused(attack(g.as_mut(), friend, theirs), "out of range");
     assert_eq!(me(g.as_ref(), theirs)["health"], json!(DINO_HEALTH));
     // Spend the rest of team 0's bones on spawns.

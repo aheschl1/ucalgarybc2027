@@ -12,6 +12,7 @@ pub const DEFENSE_SCALE: NonZeroU32 = NonZeroU32::new(10).unwrap();
 pub use crate::damage::damage;
 
 pub const START_BONES: u32 = 50;
+/// One shared health pool for all four cells of a team's lab.
 pub const LAB_HEALTH: u32 = 100;
 pub const DINO_HEALTH: u32 = 10;
 pub const DINO_MAX_HEALTH: u32 = 50;

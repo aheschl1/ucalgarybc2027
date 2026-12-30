@@ -117,7 +117,7 @@ export interface Snapshot {
   teams: TeamView[];
   tick: number;
   /**
-   * Live bots in step order.
+   * Units in step order, including a destroyed lab at zero health in the final snapshot.
    */
   units: UnitEntry[];
 }

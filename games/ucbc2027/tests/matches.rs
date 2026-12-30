@@ -2,9 +2,10 @@
 
 use serde_json::{Value, json};
 use ucbc_2027::Ucbc2027;
+use ucbc_2027::rules::ATTACK_COST;
 use ucbc_engine::{
-    Bot, BotFailure, BotResourceLimit, GameRegistry, MatchConfig, MatchRunner, MatchSpec, Reason,
-    Replay, SpawnCtx, StepCtx, StepResult, TeamId, TeamSpec,
+    ActionError, Bot, BotFailure, BotResourceLimit, GameRegistry, GameStatus, MatchConfig,
+    MatchRunner, MatchSpec, Reason, Replay, SpawnCtx, StepCtx, StepResult, TeamId, TeamSpec,
 };
 
 const LIMITS: BotResourceLimit = BotResourceLimit::new(500, 1 << 30);
@@ -85,6 +86,50 @@ struct Failing;
 /// Spawn two adjacent dinos, merge them, then split with an uneven health allocation.
 #[derive(Default)]
 struct Splitter;
+
+/// Team 0 walks a dino to the enemy lab; team 1 keeps a later-scheduled idle dino.
+#[derive(Default)]
+struct LabFighter<const ATTACK: bool>;
+
+impl<const ATTACK: bool> Bot for LabFighter<ATTACK> {
+    fn step(&mut self, ctx: &mut StepCtx<'_>) -> StepResult {
+        let unit = me(ctx);
+        if unit["type"] == "lab" {
+            if ctx.tick == 0 {
+                let x = unit["origin"]["x"].as_u64().unwrap() + 2;
+                let y = unit["origin"]["y"].as_u64().unwrap();
+                ctx.act(&json!({"type": "spawn", "x": x, "y": y})).unwrap();
+            }
+        } else if ATTACK {
+            let x = unit["pos"]["x"].as_u64().unwrap();
+            if x < 12 {
+                ctx.act(&json!({"type": "move", "x": x + 1, "y": 6}))
+                    .unwrap();
+            }
+            if me(ctx)["pos"]["x"] == json!(12) {
+                let id = ctx
+                    .query(&json!({"type": "lab_id", "x": 14, "y": 8}))
+                    .unwrap();
+                if ctx
+                    .query(&json!({"type": "can_attack", "bot_id": id}))
+                    .unwrap()
+                    == json!(true)
+                {
+                    ctx.act(&json!({"type": "attack", "bot_id": id})).unwrap();
+                    if matches!(ctx.status(), GameStatus::Complete(_)) {
+                        assert!(matches!(
+                            ctx.act(&json!({"type": "noop"})),
+                            Err(ActionError::SetOver)
+                        ));
+                    }
+                }
+            }
+        } else {
+            ctx.act(&json!({"type": "noop"})).unwrap();
+        }
+        StepResult::ok()
+    }
+}
 
 impl Bot for Splitter {
     fn step(&mut self, ctx: &mut StepCtx<'_>) -> StepResult {
@@ -264,4 +309,58 @@ fn needs_exactly_two_teams() {
     let teams = vec![team::<Noop>("a"), team::<Noop>("b"), team::<Noop>("c")];
     let err = run(teams, 1).err().unwrap();
     assert!(err.to_string().contains("exactly 2 teams"));
+}
+
+#[test]
+fn lab_destruction_stops_the_match_before_later_bots_or_income_run() {
+    let mut registry = GameRegistry::new();
+    registry.register::<Ucbc2027>();
+    let config = MatchConfig::new("ucbc2027", 1, 0, 2, LIMITS).max_ticks(1000);
+    let spec = MatchSpec::new(
+        "lab-battle",
+        config,
+        vec![
+            team::<LabFighter<true>>("a"),
+            team::<LabFighter<false>>("b"),
+        ],
+    );
+    let replay = MatchRunner::new(&registry, spec)
+        .unwrap()
+        .run()
+        .unwrap()
+        .replay;
+    let set = &replay.sets[0];
+    assert_eq!(set.result.reason, Reason::Win);
+    assert_eq!(set.result.winner_team, Some(TeamId(0)));
+    assert_eq!(set.result.detail, "lab destroyed");
+    assert!(set.result.ticks < 1000);
+    let last = set.ticks.last().unwrap();
+    let previous = &set.ticks[set.ticks.len() - 2];
+    let defender = dinos(&set.ticks[0].state_after)
+        .into_iter()
+        .find(|unit| unit["team"] == json!(1))
+        .unwrap()["id"]
+        .as_u64()
+        .unwrap();
+    assert!(previous.steps.iter().any(|step| step.bot.0 == defender));
+    assert!(last.steps.iter().all(|step| step.bot.0 != defender));
+    assert_eq!(last.steps.last().unwrap().team, TeamId(0));
+    let destroyed = last.state_after["units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|unit| unit["type"] == "lab" && unit["team"] == json!(1))
+        .unwrap();
+    assert_eq!(destroyed["health"], json!(0));
+    assert_eq!(last.state_after["tick"], previous.state_after["tick"]);
+    assert_eq!(
+        last.state_after["teams"][0]["bones"].as_u64().unwrap(),
+        previous.state_after["teams"][0]["bones"].as_u64().unwrap() - u64::from(ATTACK_COST)
+    );
+    assert!(
+        set.ticks
+            .iter()
+            .flat_map(|tick| &tick.steps)
+            .all(|step| step.failure.is_none())
+    );
 }

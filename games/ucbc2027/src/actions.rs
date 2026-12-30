@@ -1,7 +1,7 @@
 //! Each action checks everything before it changes anything, so a refused action
 //! leaves the set as it was.
 
-use ucbc_engine::{ActionError, BotId, TeamId};
+use ucbc_engine::{ActionError, BotId, Outcome, TeamId};
 
 use crate::coord::Coord;
 use crate::damage;
@@ -260,10 +260,7 @@ impl Ucbc2027 {
         if other.team() == team {
             return Err(invalid("cannot attack your own team"));
         }
-        let other = other
-            .as_dino()
-            .ok_or_else(|| invalid("can only attack a dino"))?;
-        if dino.pos.dist(other.pos) > dino.stats().attack_range {
+        if other.distance_from(dino.pos) > dino.stats().attack_range {
             return Err(invalid("out of range"));
         }
         if self.state.team(team).bones < rules::ATTACK_COST {
@@ -272,19 +269,34 @@ impl Ucbc2027 {
         Ok(())
     }
 
-    /// A target left with no health is removed, its tile left with what it held.
+    /// Dino deaths drop carried items. A lab at zero health ends the game immediately;
+    /// its zero-health record remains in the final snapshot for replay inspection.
     pub(crate) fn attack(&mut self, bot: BotId, target: BotId) -> Result<(), ActionError> {
         self.check_attack(bot, target)?;
         let team = self.bots[bot].team();
-        let level = |id| self.bots[id].as_dino().expect("checked above").level;
-        let damage = damage::damage(level(bot), level(target)); // use damage formula
+        let attacker_level = self.bots[bot].as_dino().expect("checked above").level;
+        let amount = match &*self.bots[target] {
+            Unit::Dino(other) => damage::damage(attacker_level, other.level),
+            // Deliberately bypass all dino damage formulas, armor, and artifact buffs.
+            Unit::Lab(_) => attacker_level,
+        };
         self.state.team_mut(team).bones -= rules::ATTACK_COST;
         self.turn.attacks += 1;
-        let other = self.bots[target].as_dino_mut().expect("checked above");
-        other.health = other.health.saturating_sub(damage);
-        if other.health == 0 {
-            self.state.clear_dino(other);
-            self.bots.remove(target);
+        match &mut *self.bots[target] {
+            Unit::Dino(other) => {
+                other.health = other.health.saturating_sub(amount);
+                if other.health == 0 {
+                    self.state.clear_dino(other);
+                    self.bots.remove(target);
+                }
+            }
+            // bypass all dino damage formulas, armor, and artifact buffs.
+            Unit::Lab(lab) => {
+                lab.health = lab.health.saturating_sub(amount);
+                if lab.health == 0 {
+                    self.outcome = Some(Outcome::win(team).with_detail("lab destroyed"));
+                }
+            }
         }
         Ok(())
     }

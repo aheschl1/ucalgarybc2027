@@ -83,6 +83,24 @@ impl<const FAIL: bool> Bot for Spawner<FAIL> {
 #[derive(Default)]
 struct Failing;
 
+#[derive(Default)]
+struct LabCrashesAfterSpawn;
+
+impl Bot for LabCrashesAfterSpawn {
+    fn step(&mut self, ctx: &mut StepCtx<'_>) -> StepResult {
+        let unit = me(ctx);
+        if unit["type"] == "lab" {
+            if ctx.tick == 0 {
+                let (x, y) = beside(&unit);
+                ctx.act(&json!({"type": "spawn", "x": x, "y": y})).unwrap();
+            } else if ctx.tick == 2 {
+                return StepResult::failed(BotFailure::Crash("runtime stopped".into()));
+            }
+        }
+        StepResult::ok()
+    }
+}
+
 /// Spawn two adjacent dinos, merge them, then split with an uneven health allocation.
 #[derive(Default)]
 struct Splitter;
@@ -230,12 +248,73 @@ fn the_initial_state_has_both_labs_and_the_fossils() {
 }
 
 #[test]
-fn a_failed_bot_sits_out_the_set() {
-    let replay = run(vec![team::<Failing>("a"), team::<Noop>("b")], 1).unwrap();
-    let steppers = steppers(&replay, 0);
-    assert_eq!(steppers.iter().filter(|&&t| t == 0).count(), 1);
-    assert_eq!(steppers.iter().filter(|&&t| t == 1).count(), TICKS as usize);
-    assert_eq!(replay.sets[0].ticks[0].steps[0].team, TeamId(0));
+fn a_failed_lab_forfeits_each_set_with_a_user_visible_error() {
+    let replay = run(vec![team::<Failing>("a"), team::<Noop>("b")], 2).unwrap();
+    for set in &replay.sets {
+        assert_eq!(set.result.winner_team, Some(TeamId(1)));
+        assert_eq!(set.result.reason, Reason::Forfeit);
+        assert_eq!(
+            set.result.detail,
+            "team 0 lab failed: RuntimeError: I give up"
+        );
+        assert_eq!(set.result.ticks, 1);
+        assert_eq!(set.ticks.len(), 1);
+        let tick = &set.ticks[0];
+        let failed = tick.steps.last().unwrap();
+        assert_eq!(failed.team, TeamId(0));
+        let failure = failed.failure.as_ref().unwrap();
+        assert_eq!(failure.kind, "RuntimeError");
+        assert_eq!(failure.message, "I give up");
+        assert_eq!(tick.state_after["tick"], json!(0));
+        assert_eq!(tick.state_after["teams"], set.initial_state["teams"]);
+    }
+    assert_eq!(steppers(&replay, 0), [0]);
+    assert_eq!(steppers(&replay, 1), [1, 0]);
+}
+
+#[test]
+fn a_lab_that_cannot_start_forfeits_with_its_load_error_and_traceback() {
+    let failure =
+        BotFailure::exception("SyntaxError", "invalid syntax").with_traceback("main.py, line 1");
+    let replay = run(
+        vec![TeamSpec::unavailable("broken", failure), team::<Noop>("b")],
+        1,
+    )
+    .unwrap();
+    let set = &replay.sets[0];
+    assert_eq!(set.result.winner_team, Some(TeamId(1)));
+    assert_eq!(set.result.reason, Reason::Forfeit);
+    assert_eq!(
+        set.result.detail,
+        "team 0 lab failed: SyntaxError: invalid syntax"
+    );
+    let failure = set.ticks[0].steps[0].failure.as_ref().unwrap();
+    assert_eq!(failure.traceback, "main.py, line 1");
+}
+
+#[test]
+fn lab_failure_stops_later_bots_and_income_even_with_living_dinos() {
+    let replay = run(
+        vec![team::<LabCrashesAfterSpawn>("a"), team::<Noop>("b")],
+        1,
+    )
+    .unwrap();
+    let set = &replay.sets[0];
+    assert_eq!(set.result.winner_team, Some(TeamId(1)));
+    assert_eq!(set.result.reason, Reason::Forfeit);
+    assert_eq!(
+        set.result.detail,
+        "team 0 lab failed: crash: runtime stopped"
+    );
+    assert_eq!(set.result.ticks, 3);
+    let last = set.ticks.last().unwrap();
+    assert_eq!(last.steps.len(), 1);
+    assert_eq!(last.steps[0].team, TeamId(0));
+    assert_eq!(last.steps[0].failure.as_ref().unwrap().kind, "Crash");
+    let previous = &set.ticks[1].state_after;
+    assert_eq!(last.state_after["tick"], previous["tick"]);
+    assert_eq!(last.state_after["teams"], previous["teams"]);
+    assert_eq!(dinos(&last.state_after).len(), 1);
 }
 
 #[test]

@@ -314,7 +314,11 @@ export default function Rules() {
         </Section>
 
         <Section id="winning" title="Winning">
-          <p>Destroy the enemy lab to win at once. Otherwise, after 1000 ticks, the team with:</p>
+          <p>
+            Destroy the enemy lab to win at once. If a lab controller fails, its team immediately
+            forfeits the set; the result shows the error. A failed dino is removed without forfeiting
+            the set. Otherwise, after 1000 ticks, the team with:
+          </p>
           <ol className="numbered">
             <li>the most points: 1 per unspent bone, 100 per claimed artifact,</li>
             <li>then the most fossils currently stored in the lab,</li>

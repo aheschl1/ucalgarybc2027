@@ -50,8 +50,22 @@ are refused with `SetOver`; bot code is not forcibly halted. Availability querie
 
 The destroyed lab remains as a zero-health unit in the final replay snapshot.
 Its footprint stays fixed terrain; the match has ended, so there is no subsequent
-movement, spawning, or fossil handling at a destroyed lab. The existing lab
-controller runtime-failure policy is unchanged; this step adds combat destruction.
+movement, spawning, or fossil handling at a destroyed lab.
+
+## Lab controller failures
+
+A lab controller failure immediately forfeits the current set to the opposing
+team, regardless of points or remaining lab health. This includes uncaught Python
+exceptions, load/import errors, resource-limit failures, and runtime crashes.
+The result uses reason `forfeit` and includes the error type and message, e.g.
+`team 0 lab failed: RuntimeError: boom`. The CLI, match results, and replay show
+that detail; the failing replay step also retains its full failure record and
+any available traceback. A multi-set match continues with the next set normally.
+
+Later scheduled bots do not run, and no end-of-tick income is paid after the
+failure. A failure after an already-completed result cannot change the winner.
+Dino failures still remove only that dino and drop its carried item; they do not
+forfeit the set. Refused actions that the bot handles are not controller failures.
 
 ## Files and tests
 

@@ -320,10 +320,24 @@ impl Game for Ucbc2027 {
         self.turn = Turn::default();
     }
 
-    fn bot_failed(&mut self, bot: BotId, _failure: &BotFailure) {
+    fn bot_failed(&mut self, bot: BotId, failure: &BotFailure) {
         self.turn = Turn::default();
-        if let Unit::Dino(dino) = &*self.bots[bot] {
-            self.state.clear_dino(dino);
+        match &*self.bots[bot] {
+            Unit::Dino(dino) => self.state.clear_dino(dino),
+            Unit::Lab(_) if self.outcome.is_none() => {
+                let loser = self.bots[bot].team();
+                let winner = self
+                    .state
+                    .team_ids()
+                    .into_iter()
+                    .find(|&team| team != loser)
+                    .expect("the game has exactly two teams");
+                self.outcome = Some(Outcome::forfeit(
+                    winner,
+                    format!("team {loser} lab failed: {}", failure.detail()),
+                ));
+            }
+            Unit::Lab(_) => {} // Cleanup must never overturn a completed result.
         }
     }
 

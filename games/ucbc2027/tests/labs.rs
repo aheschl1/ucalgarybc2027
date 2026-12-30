@@ -7,7 +7,9 @@ use serde_json::{Value, json};
 use ucbc_2027::damage::damage;
 use ucbc_2027::rules::{ATTACK_COST, LAB_HEALTH};
 use ucbc_2027::{Ucbc2027, proto};
-use ucbc_engine::{ActionError, BotFailure, BotId, DynGame, Game, GameStatus, SetSetup, TeamId};
+use ucbc_engine::{
+    ActionError, BotFailure, BotId, DynGame, Game, GameStatus, Reason, SetSetup, TeamId,
+};
 
 const LAB0: BotId = BotId(0);
 const LAB1: BotId = BotId(1);
@@ -312,5 +314,54 @@ fn destroying_a_lab_saturates_health_and_latches_an_immediate_win() {
         dino,
         &BotFailure::exception("test", "failure after winning"),
     );
+    assert_eq!(g.status(), GameStatus::Complete(outcome.clone()));
+    g.bot_failed(
+        LAB0,
+        &BotFailure::exception("RuntimeError", "late lab failure"),
+    );
     assert_eq!(g.status(), GameStatus::Complete(outcome));
+}
+
+#[test]
+fn lab_failures_forfeit_to_the_other_team_independent_of_bot_ids() {
+    for teams in [vec![TeamId(0), TeamId(1)], vec![TeamId(1), TeamId(0)]] {
+        for lab in [LAB0, LAB1] {
+            for failure in [
+                BotFailure::exception("RuntimeError", "boom"),
+                BotFailure::exception("TimeoutError", "instruction budget exceeded"),
+                BotFailure::Crash("runtime stopped".into()),
+            ] {
+                let mut g = game(teams.clone());
+                let loser = g.team_of(lab).unwrap();
+                let other = if lab == LAB0 { LAB1 } else { LAB0 };
+                let winner = g.team_of(other).unwrap();
+                let before = g.snapshot();
+                g.bot_failed(lab, &failure);
+                let GameStatus::Complete(outcome) = g.status() else {
+                    panic!("lab failure must end the set");
+                };
+                assert_eq!(outcome.winner, Some(winner));
+                assert_eq!(outcome.reason, Reason::Forfeit);
+                assert_eq!(
+                    outcome.detail,
+                    format!("team {loser} lab failed: {}", failure.detail())
+                );
+                assert_eq!(g.tick_limit(1000), outcome);
+                assert!(g.team_of(lab).is_none());
+                assert!(matches!(
+                    g.apply_action(other, &json!({"type": "noop"})),
+                    Err(ActionError::SetOver)
+                ));
+                g.end_tick();
+                assert_eq!(g.snapshot()["tick"], before["tick"]);
+                assert_eq!(g.snapshot()["teams"], before["teams"]);
+                // A second failure during cleanup must not replace the first result.
+                g.bot_failed(
+                    other,
+                    &BotFailure::exception("RuntimeError", "second failure"),
+                );
+                assert_eq!(g.status(), GameStatus::Complete(outcome));
+            }
+        }
+    }
 }

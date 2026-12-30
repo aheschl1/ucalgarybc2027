@@ -399,11 +399,13 @@ fn combat_losses_reduce_spawn_cost_but_nonlethal_damage_does_not() {
 }
 
 #[test]
-fn the_next_bot_gets_a_fresh_turn_after_a_failure() {
+fn the_next_bot_gets_a_fresh_turn_after_a_dino_failure() {
     let mut g = game();
-    spawn(g.as_mut(), LAB0, 0, 7).unwrap();
-    g.bot_failed(LAB0, &BotFailure::exception("RuntimeError", "boom"));
-    spawn(g.as_mut(), LAB1, 15, 7).unwrap();
+    let dino = dino_at(g.as_mut(), 0, 7);
+    let next = dino_at(g.as_mut(), 0, 8);
+    go(g.as_mut(), dino, 0, 6).unwrap();
+    g.bot_failed(dino, &BotFailure::exception("RuntimeError", "boom"));
+    go(g.as_mut(), next, 0, 9).unwrap();
 }
 
 #[test]

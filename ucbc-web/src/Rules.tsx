@@ -183,6 +183,17 @@ export default function Rules() {
             your income goes up by 1 per tick. If a dino dies, what it held falls where it stood,
             for anyone to take.
           </p>
+          <p>
+            Deposited fossils stay in the lab’s inventory. An empty-handed dino within action distance
+            can use <code>grab(x, y)</code> on any of the lab’s four tiles to take one fossil—even from
+            an enemy lab. The most recently deposited fossil is taken first, keeping its original ID.
+            This immediately reduces the stored count and the lab owner’s future income. A carried
+            fossil earns nothing until deposited at your own lab.
+          </p>
+          <p>
+            <code>fossils()</code> reports only what is currently stored in your own lab, not lifetime
+            collections or carried fossils. This current inventory count also decides the fossil tie-break.
+          </p>
           <Tiles rows={["A  _  .  .  f", "_  _  a1f .  ."]} caption="Bring fossils home." />
         </Section>
 
@@ -286,7 +297,7 @@ export default function Rules() {
           <p>Destroy the enemy lab to win at once. Otherwise, after 1000 ticks, the team with:</p>
           <ol className="numbered">
             <li>the most points: 1 per unspent bone, 100 per claimed artifact,</li>
-            <li>then the most fossils home,</li>
+            <li>then the most fossils currently stored in the lab,</li>
             <li>then the highest-level dino,</li>
             <li>then a coin toss.</li>
           </ol>

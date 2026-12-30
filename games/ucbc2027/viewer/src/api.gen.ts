@@ -131,7 +131,7 @@ export interface Coord {
 export interface TeamView {
   bones: number;
   /**
-   * Deposited at the lab.
+   * Currently stored in the lab; decreases when fossils are withdrawn or stolen.
    */
   fossils: number;
 }

@@ -22,6 +22,7 @@ pub enum Queries {
     Bones(Request<(), u32>),
     /// Next spawn price based on your living dinos' combined level, excluding labs.
     SpawnCost(Request<(), u32>),
+    /// Fossils currently stored in your team's lab, not carried or collected historically.
     Fossils(Request<(), u32>),
     Item(Request<Coord, Option<ItemView>>),
     Environment(Request<Coord, Environment>),
@@ -38,6 +39,7 @@ pub enum Action {
     Noop(Request<(), ()>),
     Spawn(Request<Coord, Spawned>),
     Move(Request<Coord, Coord>),
+    /// Take a ground item or one stored fossil from any lab tile within action range.
     Grab(Request<Coord, ItemView>),
     Drop(Request<Coord, Dropped>),
     Merge(Request<Target, UnitView>),
@@ -236,7 +238,9 @@ impl Game for Ucbc2027 {
             Queries::Me(q) => Ok(q.reply(self.unit_view(bot))),
             Queries::Bones(q) => Ok(q.reply(self.state.team(self.bots[bot].team()).bones)),
             Queries::SpawnCost(q) => Ok(q.reply(self.spawn_cost(self.bots[bot].team()))),
-            Queries::Fossils(q) => Ok(q.reply(self.state.team(self.bots[bot].team()).fossils)),
+            Queries::Fossils(q) => {
+                Ok(q.reply(self.state.team(self.bots[bot].team()).fossil_count()))
+            }
             Queries::Item(q) => {
                 let item = self.state.items.get(*q).ok_or_else(|| off_board(*q))?;
                 if !sees(*q) {
@@ -294,7 +298,7 @@ impl Game for Ucbc2027 {
         GameStatus::InProgress
     }
 
-    /// Most points wins, then most fossils deposited, then the highest level dino,
+    /// Most points wins, then most fossils currently in the lab, then the highest level dino,
     /// then a coin toss.
     fn tick_limit(&self, _max_ticks: u32) -> Outcome {
         let field = self.state.team_ids();
@@ -302,7 +306,7 @@ impl Game for Ucbc2027 {
         if let [winner] = field[..] {
             return Outcome::win(winner).with_detail("most points");
         }
-        let field = most(field, |team| self.state.team(team).fossils);
+        let field = most(field, |team| self.state.team(team).fossil_count());
         if let [winner] = field[..] {
             return Outcome::win(winner).with_detail("most fossils");
         }
@@ -339,7 +343,7 @@ impl Game for Ucbc2027 {
                 .iter()
                 .map(|t| TeamView {
                     bones: t.bones,
-                    fossils: t.fossils,
+                    fossils: t.fossil_count(),
                 })
                 .collect(),
         }

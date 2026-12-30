@@ -42,7 +42,7 @@ pub enum UnitView {
 pub enum Dropped {
     /// Left on the tile.
     Placed,
-    /// Into your lab; your team's deposited fossils now.
+    /// Into your lab; the number of fossils currently stored there.
     Deposited { fossils: u32 },
 }
 
@@ -63,7 +63,7 @@ pub struct UnitEntry {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct TeamView {
     pub bones: u32,
-    /// Deposited at the lab.
+    /// Currently stored in the lab; decreases when fossils are withdrawn or stolen.
     pub fossils: u32,
 }
 

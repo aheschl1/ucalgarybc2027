@@ -1,7 +1,7 @@
 //! Each action checks everything before it changes anything, so a refused action
 //! leaves the set as it was.
 
-use ucbc_engine::{ActionError, BotId};
+use ucbc_engine::{ActionError, BotId, TeamId};
 
 use crate::coord::Coord;
 use crate::damage;
@@ -75,13 +75,25 @@ impl Ucbc2027 {
         if dino.pos.dist(at) > dino.stats().action_range {
             return Err(invalid("out of range"));
         }
-        let item = match self.state.items.get(at).copied() {
+        let item = match self.state.map.env(at) {
             None => return Err(invalid("off the board")),
-            Some(None) => return Err(invalid("nothing there")),
-            Some(Some(item)) if !item.carriable() => return Err(invalid("cannot carry that")),
-            Some(Some(item)) => item,
+            Some(Environment::Lab { team }) => {
+                let fossil = self
+                    .state
+                    .team_mut(TeamId(team))
+                    .take_fossil()
+                    .ok_or_else(|| invalid("the lab has no stored fossils"))?;
+                Item::Fossil(fossil)
+            }
+            Some(_) => {
+                let item = self.state.items[at].ok_or_else(|| invalid("nothing there"))?;
+                if !item.carriable() {
+                    return Err(invalid("cannot carry that"));
+                }
+                self.state.items[at] = None;
+                item
+            }
         };
-        self.state.items[at] = None;
         dino.held = Some(item);
         Ok(self.item_view(item))
     }
@@ -102,19 +114,19 @@ impl Ucbc2027 {
             Some(Environment::Lab { team: owner }) if owner != team.0 => {
                 return Err(invalid("not your lab"));
             }
-            Some(Environment::Lab { .. }) if !matches!(item, Item::Fossil(_)) => {
-                return Err(invalid("only fossils go in the lab"));
-            }
-            Some(Environment::Lab { .. }) => true,
+            Some(Environment::Lab { .. }) => match item {
+                Item::Fossil(id) => Some(id),
+                _ => return Err(invalid("only fossils go in the lab")),
+            },
             Some(_) if !self.state.is_free(at) => return Err(invalid("the tile is not free")),
-            Some(_) => false,
+            Some(_) => None,
         };
         dino.held = None;
-        if deposit {
+        if let Some(fossil) = deposit {
             let team = self.state.team_mut(team);
-            team.fossils += 1;
+            team.deposit_fossil(fossil);
             Ok(Dropped::Deposited {
-                fossils: team.fossils,
+                fossils: team.fossil_count(),
             })
         } else {
             self.state.items[at] = Some(item);

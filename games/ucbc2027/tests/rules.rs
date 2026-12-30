@@ -192,6 +192,35 @@ fn spawn_cost(game: &dyn DynGame, bot: BotId) -> u64 {
         .as_u64()
         .unwrap()
 }
+/// WARNING: I MADE THESE TESTS WITH AI, THEY ARE NOT FULLY COMPLETED
+fn fossils(game: &dyn DynGame, bot: BotId) -> u64 {
+    game.handle_query(bot, &json!({"type": "fossils"}))
+        .unwrap()
+        .as_u64()
+        .unwrap()
+}
+
+/// A compact board with a fossil deposited in team 0's lab. The owner stands at
+/// (4, 3), and an empty-handed enemy at (3, 2), beside the stocked lab's right edge.
+fn stocked_lab() -> (Box<dyn DynGame>, BotId, BotId, Value) {
+    let map = drawn(&[
+        ".........",
+        ".LL...LL.",
+        ".LL.f.LL.",
+        ".........",
+        ".........",
+    ]);
+    let mut g: Box<dyn DynGame> = Box::new(with_config(json!({"maps": [map]})).unwrap());
+    let owner = dino_at(g.as_mut(), 3, 2);
+    let spawned = spawn(g.as_mut(), LAB1, 5, 2).unwrap();
+    g.end_step(LAB1);
+    let thief = BotId(spawned["bot_id"].as_u64().unwrap());
+    let fossil = grab(g.as_mut(), owner, 4, 2).unwrap();
+    put(g.as_mut(), owner, 2, 2).unwrap();
+    walk(g.as_mut(), owner, &[(4, 3)]);
+    walk(g.as_mut(), thief, &[(4, 2), (3, 2)]);
+    (g, owner, thief, fossil)
+}
 
 #[track_caller]
 fn refused(result: Result<Value, ActionError>, why: &str) {
@@ -535,6 +564,182 @@ fn a_fossil_dropped_on_your_lab_raises_income() {
     let teams = &g.snapshot()["teams"];
     assert_eq!(teams[0]["fossils"], json!(1));
     assert_eq!(teams[1]["fossils"], json!(0));
+}
+
+#[test]
+fn stealing_moves_the_original_fossil_and_income_follows_current_lab_ownership() {
+    let (mut g, owner, thief, fossil) = stocked_lab();
+    assert_eq!(fossils(g.as_ref(), owner), 1);
+    assert_eq!(fossils(g.as_ref(), thief), 0);
+    let before0 = bones(g.as_ref(), LAB0);
+    let before1 = bones(g.as_ref(), LAB1);
+    g.end_tick();
+    assert_eq!(
+        bones(g.as_ref(), LAB0) - before0,
+        u64::from(BASE_INCOME + INCOME_PER_FOSSIL)
+    );
+    assert_eq!(bones(g.as_ref(), LAB1) - before1, u64::from(BASE_INCOME));
+
+    assert_eq!(grab(g.as_mut(), thief, 2, 2).unwrap(), fossil);
+    assert_eq!(held(g.as_ref(), thief), fossil);
+    assert_eq!(fossils(g.as_ref(), LAB0), 0);
+    assert_eq!(
+        fossils(g.as_ref(), thief),
+        0,
+        "carrying a stolen fossil does not earn income"
+    );
+    assert_eq!(g.snapshot()["teams"][0]["fossils"], json!(0));
+    let before0 = bones(g.as_ref(), LAB0);
+    let before1 = bones(g.as_ref(), LAB1);
+    g.end_tick();
+    assert_eq!(bones(g.as_ref(), LAB0) - before0, u64::from(BASE_INCOME));
+    assert_eq!(bones(g.as_ref(), LAB1) - before1, u64::from(BASE_INCOME));
+
+    walk(g.as_mut(), thief, &[(4, 2), (5, 2)]);
+    assert_eq!(
+        put(g.as_mut(), thief, 6, 2).unwrap(),
+        json!({"type": "deposited", "fossils": 1})
+    );
+    assert_eq!(fossils(g.as_ref(), LAB1), 1);
+    assert_eq!(g.snapshot()["teams"][1]["fossils"], json!(1));
+    let before0 = bones(g.as_ref(), LAB0);
+    let before1 = bones(g.as_ref(), LAB1);
+    g.end_tick();
+    assert_eq!(bones(g.as_ref(), LAB0) - before0, u64::from(BASE_INCOME));
+    assert_eq!(
+        bones(g.as_ref(), LAB1) - before1,
+        u64::from(BASE_INCOME + INCOME_PER_FOSSIL)
+    );
+    assert_eq!(
+        grab(g.as_mut(), thief, 6, 1).unwrap(),
+        fossil,
+        "redepositing never assigns a new fossil ID"
+    );
+}
+
+#[test]
+fn all_four_lab_tiles_share_one_inventory() {
+    for (x, y, path) in [
+        (2, 2, vec![]),
+        (2, 1, vec![]),
+        (1, 2, vec![(3, 3), (2, 3), (1, 3)]),
+        (1, 1, vec![(3, 3), (2, 3), (1, 3), (0, 3), (0, 2), (0, 1)]),
+    ] {
+        let (mut g, _, thief, fossil) = stocked_lab();
+        walk(g.as_mut(), thief, &path);
+        assert_eq!(grab(g.as_mut(), thief, x, y).unwrap(), fossil);
+        assert_eq!(fossils(g.as_ref(), LAB0), 0);
+        assert_eq!(g.snapshot()["fossils"], json!([]));
+    }
+}
+
+#[test]
+fn owners_can_withdraw_and_redeposit_without_creating_fossils() {
+    let (mut g, owner, _, fossil) = stocked_lab();
+    walk(g.as_mut(), owner, &[(3, 3), (2, 3)]);
+    for _ in 0..5 {
+        assert_eq!(grab(g.as_mut(), owner, 2, 2).unwrap(), fossil);
+        assert_eq!(fossils(g.as_ref(), owner), 0);
+        assert_eq!(
+            put(g.as_mut(), owner, 1, 2).unwrap(),
+            json!({"type": "deposited", "fossils": 1})
+        );
+        assert_eq!(held(g.as_ref(), owner), Value::Null);
+        assert_eq!(fossils(g.as_ref(), owner), 1);
+    }
+}
+
+#[test]
+fn lab_grabs_require_a_dino_free_hands_range_and_a_nonempty_inventory() {
+    let (mut g, owner, thief, fossil) = stocked_lab();
+    let before = g.snapshot();
+    refused(grab(g.as_mut(), LAB0, 2, 2), "only a dino");
+    refused(grab(g.as_mut(), owner, 2, 2), "out of range");
+    refused(grab(g.as_mut(), thief, 1, 1), "out of range");
+    assert_eq!(g.snapshot(), before);
+    assert_eq!(grab(g.as_mut(), thief, 2, 2).unwrap(), fossil);
+    let before = g.snapshot();
+    refused(grab(g.as_mut(), thief, 2, 1), "already holding");
+    assert_eq!(g.snapshot(), before);
+    put(g.as_mut(), thief, 4, 2).unwrap();
+    let before = g.snapshot();
+    refused(grab(g.as_mut(), thief, 2, 1), "no stored fossils");
+    assert_eq!(g.snapshot(), before);
+    assert_eq!(held(g.as_ref(), thief), Value::Null);
+    assert_eq!(fossils(g.as_ref(), LAB0), 0);
+    assert_eq!(item(g.as_ref(), thief, 4, 2), fossil);
+    // As with ground grabs/drops, these operations do not use movement.
+    go(g.as_mut(), thief, 3, 3).unwrap();
+}
+
+#[test]
+fn multiple_stored_fossils_are_taken_once_each_in_reverse_deposit_order() {
+    let map = drawn(&[
+        ".........",
+        ".LL...LL.",
+        ".LL.ffLL.",
+        ".........",
+        ".........",
+    ]);
+    let mut g: Box<dyn DynGame> = Box::new(with_config(json!({"maps": [map]})).unwrap());
+    let owner = dino_at(g.as_mut(), 3, 2);
+    let first = grab(g.as_mut(), owner, 4, 2).unwrap();
+    put(g.as_mut(), owner, 2, 2).unwrap();
+    walk(g.as_mut(), owner, &[(3, 3), (4, 3)]);
+    let second = grab(g.as_mut(), owner, 5, 2).unwrap();
+    assert_ne!(first, second);
+    walk(g.as_mut(), owner, &[(3, 3)]);
+    put(g.as_mut(), owner, 2, 2).unwrap();
+    assert_eq!(fossils(g.as_ref(), LAB0), 2);
+    assert_eq!(grab(g.as_mut(), owner, 2, 2).unwrap(), second);
+    let before = g.snapshot();
+    refused(grab(g.as_mut(), owner, 2, 2), "already holding");
+    assert_eq!(g.snapshot(), before);
+    assert_eq!(fossils(g.as_ref(), LAB0), 1);
+    put(g.as_mut(), owner, 3, 2).unwrap();
+    walk(g.as_mut(), owner, &[(2, 3)]);
+    assert_eq!(grab(g.as_mut(), owner, 1, 2).unwrap(), first);
+    assert_eq!(fossils(g.as_ref(), LAB0), 0);
+    put(g.as_mut(), owner, 2, 4).unwrap();
+    let before = g.snapshot();
+    refused(grab(g.as_mut(), owner, 2, 2), "no stored fossils");
+    assert_eq!(g.snapshot(), before);
+    assert_eq!(g.snapshot()["fossils"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn stolen_fossils_drop_on_carrier_death_and_can_be_recovered() {
+    let (mut g, owner, thief, fossil) = stocked_lab();
+    grab(g.as_mut(), thief, 2, 2).unwrap();
+    g.bot_failed(thief, &BotFailure::exception("test", "carrier died"));
+    assert_eq!(fossil, item(g.as_ref(), owner, 3, 2));
+    assert_eq!(fossils(g.as_ref(), LAB0), 0);
+    assert_eq!(fossils(g.as_ref(), LAB1), 0);
+    assert_eq!(grab(g.as_mut(), owner, 3, 2).unwrap(), fossil);
+    walk(g.as_mut(), owner, &[(3, 3)]);
+    put(g.as_mut(), owner, 2, 2).unwrap();
+    assert_eq!(fossils(g.as_ref(), LAB0), 1);
+}
+
+#[test]
+fn fossil_tie_break_uses_current_lab_inventory_not_lifetime_deposits() {
+    let (mut g, _, thief, _) = stocked_lab();
+    assert_eq!(
+        verdict(g.as_ref()),
+        (Some(TeamId(0)), "most fossils".into())
+    );
+    grab(g.as_mut(), thief, 2, 2).unwrap();
+    assert_eq!(
+        verdict(g.as_ref()).1,
+        "coin toss",
+        "carried fossils do not count for either lab"
+    );
+    walk(g.as_mut(), thief, &[(4, 2), (5, 2)]);
+    put(g.as_mut(), thief, 6, 2).unwrap();
+    assert_eq!(
+        verdict(g.as_ref()),
+        (Some(TeamId(1)), "most fossils".into())
+    );
 }
 
 #[test]

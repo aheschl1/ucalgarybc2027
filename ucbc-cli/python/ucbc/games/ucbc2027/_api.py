@@ -25,7 +25,7 @@ class Coord:
 
 @dataclass(frozen=True)
 class DroppedDeposited:
-    """Into your lab; your team's deposited fossils now."""
+    """Into your lab; the number of fossils currently stored there."""
 
     fossils: int
 
@@ -222,6 +222,7 @@ class Ucbc2027Api(Handle):
         return reply
 
     def fossils(self) -> int:
+        """Fossils currently stored in your team's lab, not carried or collected historically."""
         reply: int = self._query({"type": "fossils"})
         return reply
 
@@ -270,6 +271,7 @@ class Ucbc2027Api(Handle):
         return Coord._from(self._act({"type": "move", "x": x, "y": y}))
 
     def grab(self, x: int, y: int) -> ItemView:
+        """Take a ground item or one stored fossil from any lab tile within action range."""
         return _from_ItemView(self._act({"type": "grab", "x": x, "y": y}))
 
     def drop(self, x: int, y: int) -> Dropped:

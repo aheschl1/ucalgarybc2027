@@ -6,8 +6,8 @@ use crate::map::Map;
 use crate::rules;
 use crate::unit::Dino;
 
-/// A fossil's identity for the set: it keeps it when carried, dropped and dropped
-/// again, so a bot can tell one fossil from another wherever it turns up.
+/// A fossil's identity for the set, preserved on the ground, while carried, and
+/// through lab deposits, withdrawals, theft, and recovery after death.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct FossilId(pub u64);
 
@@ -27,15 +27,15 @@ impl Item {
 
 pub struct TeamState {
     pub bones: u32,
-    /// Deposited at the lab.
-    pub fossils: u32,
+    /// Actual fossils stored in this team's sole lab, not a lifetime collection count.
+    lab_inventory: Vec<FossilId>,
 }
 
 impl TeamState {
     pub fn new() -> Self {
         Self {
             bones: rules::START_BONES,
-            fossils: 0,
+            lab_inventory: Vec::new(),
         }
     }
 
@@ -43,9 +43,23 @@ impl TeamState {
         self.bones
     }
 
+    pub fn fossil_count(&self) -> u32 {
+        // A map has at most MAX_SIDE² fossils, and actions only move existing IDs.
+        self.lab_inventory.len() as u32
+    }
+
+    pub fn deposit_fossil(&mut self, fossil: FossilId) {
+        self.lab_inventory.push(fossil);
+    }
+
+    /// Take the most recently deposited fossil; all four lab tiles share this inventory.
+    pub fn take_fossil(&mut self) -> Option<FossilId> {
+        self.lab_inventory.pop()
+    }
+
     /// Bones the team earns per tick.
     pub fn income(&self) -> u32 {
-        rules::BASE_INCOME + rules::INCOME_PER_FOSSIL * self.fossils
+        rules::BASE_INCOME + rules::INCOME_PER_FOSSIL * self.fossil_count()
     }
 }
 

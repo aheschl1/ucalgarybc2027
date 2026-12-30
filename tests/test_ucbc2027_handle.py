@@ -40,6 +40,33 @@ def test_move_dir_steps_one_tile() -> None:
     assert moves == [Coord(2, 2)]
 
 
+def test_can_move_is_a_read_only_query_with_the_existing_move_signature() -> None:
+    calls: list[tuple[str, dict[str, Any]]] = []
+    moved = False
+
+    def bridge(name: str, payload: dict[str, Any]) -> dict[str, Any]:
+        nonlocal moved
+        calls.append((name, payload))
+        if payload["type"] == "can_move":
+            assert name == "query"
+            return {"ok": not moved}
+        assert name == "act" and payload["type"] == "move"
+        moved = True
+        return {"ok": {"x": payload["x"], "y": payload["y"]}}
+
+    handle = Ucbc2027Handle(Identity(2, 0, "a", 0, "ucbc2027"), bridge)
+    assert handle.can_move(4, 6)
+    assert handle.can_move(4, 6)
+    assert handle.move(4, 6) == Coord(4, 6)
+    assert not handle.can_move(5, 6)
+    assert calls == [
+        ("query", {"type": "can_move", "x": 4, "y": 6}),
+        ("query", {"type": "can_move", "x": 4, "y": 6}),
+        ("act", {"type": "move", "x": 4, "y": 6}),
+        ("query", {"type": "can_move", "x": 5, "y": 6}),
+    ]
+
+
 def test_step_toward_goes_diagonal_then_falls_back() -> None:
     handle, moves = dino_at(3, 3, set())
     handle.step_toward(9, 0)

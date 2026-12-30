@@ -7,6 +7,7 @@ use crate::coord::Coord;
 use crate::damage;
 use crate::game::{SplitTarget, Ucbc2027};
 use crate::map::Environment;
+use crate::movement;
 use crate::rules;
 use crate::state::Item;
 use crate::unit::{Dino, Unit};
@@ -43,22 +44,28 @@ impl Ucbc2027 {
         Ok(Spawned { bot_id: id.0, at })
     }
 
-    pub(crate) fn move_to(&mut self, bot: BotId, to: Coord) -> Result<Coord, ActionError> {
+    /// Read-only validation shared by move and can_move.
+    pub(crate) fn check_move(&self, bot: BotId, to: Coord) -> Result<(), ActionError> {
         let dino = self.bots[bot]
-            .as_dino_mut()
+            .as_dino()
             .ok_or_else(|| invalid("only a dino can move"))?;
         if self.turn.moved {
             return Err(invalid("already moved this turn"));
         }
-        if dino.pos.dist(to) > dino.stats().move_range {
-            return Err(invalid("out of range"));
-        }
-        if self.state.map.env(to).is_none() {
-            return Err(invalid("off the board"));
-        }
-        if !self.state.is_free(to) {
-            return Err(invalid("the tile is not free"));
-        }
+        movement::validate_move(
+            dino.pos,
+            to,
+            dino.stats().move_range,
+            self.state.map.width(),
+            self.state.map.height(),
+            |at| self.state.is_free(at),
+        )
+        .map_err(|error| invalid(&error.to_string()))
+    }
+
+    pub(crate) fn move_to(&mut self, bot: BotId, to: Coord) -> Result<Coord, ActionError> {
+        self.check_move(bot, to)?;
+        let dino = self.bots[bot].as_dino_mut().expect("checked above");
         self.state.items[to] = self.state.items[dino.pos].take();
         dino.pos = to;
         self.turn.moved = true;

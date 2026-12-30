@@ -7,6 +7,7 @@ pub mod economy;
 mod game;
 mod grid;
 mod map;
+mod movement;
 pub mod rules;
 mod state;
 mod unit;

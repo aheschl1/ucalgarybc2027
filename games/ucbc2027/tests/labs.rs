@@ -293,6 +293,14 @@ fn destroying_a_lab_saturates_health_and_latches_an_immediate_win() {
         ),
         json!(false)
     );
+    assert_eq!(
+        query(
+            g.as_ref(),
+            dino,
+            json!({"type": "can_move", "x": 3, "y": 1})
+        ),
+        json!(false)
+    );
     g.end_tick();
     assert_eq!(
         g.snapshot(),

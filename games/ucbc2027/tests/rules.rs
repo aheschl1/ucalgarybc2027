@@ -28,7 +28,12 @@ fn spawn(game: &mut dyn DynGame, bot: BotId, x: u64, y: u64) -> Result<Value, Ac
 }
 
 fn go(game: &mut dyn DynGame, bot: BotId, x: u64, y: u64) -> Result<Value, ActionError> {
-    game.apply_action(bot, &json!({"type": "move", "x": x, "y": y}))
+    let can = game
+        .handle_query(bot, &json!({"type": "can_move", "x": x, "y": y}))
+        .unwrap();
+    let result = game.apply_action(bot, &json!({"type": "move", "x": x, "y": y}));
+    assert_eq!(can, json!(result.is_ok()), "can_move disagrees: {result:?}");
+    result
 }
 
 fn grab(game: &mut dyn DynGame, bot: BotId, x: u64, y: u64) -> Result<Value, ActionError> {
@@ -482,6 +487,89 @@ fn a_move_stays_on_the_board() {
     let dino = BotId(spawned["bot_id"].as_u64().unwrap());
     refused(go(g.as_mut(), dino, 16, 7), "off the board");
 }
+// WARNING: AI MADE THIS ONE | it compiles and i got rid of the debug statements
+#[test]
+fn can_move_is_read_only_and_reflects_the_once_per_turn_budget() {
+    let mut g = game();
+    let dino = by_fossil(g.as_mut());
+    grab(g.as_mut(), dino, 6, 7).unwrap();
+    let carried = held(g.as_ref(), dino);
+    let before = g.snapshot();
+    for _ in 0..3 {
+        assert_eq!(
+            g.handle_query(dino, &json!({"type": "can_move", "x": 4, "y": 6}))
+                .unwrap(),
+            json!(true)
+        );
+        assert_eq!(g.snapshot(), before);
+    }
+    assert_eq!(
+        g.handle_query(LAB0, &json!({"type": "can_move", "x": 0, "y": 7}))
+            .unwrap(),
+        json!(false)
+    );
+    let health = me(g.as_ref(), dino)["health"].clone();
+    let balance = bones(g.as_ref(), dino);
+    go(g.as_mut(), dino, 4, 6).unwrap();
+    assert_eq!(held(g.as_ref(), dino), carried);
+    assert_eq!(me(g.as_ref(), dino)["health"], health);
+    assert_eq!(bones(g.as_ref(), dino), balance);
+    assert_eq!(item(g.as_ref(), dino, 5, 6), Value::Null);
+    assert_eq!(item(g.as_ref(), dino, 4, 6)["id"], json!(dino.0));
+    assert_eq!(
+        g.handle_query(dino, &json!({"type": "can_move", "x": 5, "y": 6}))
+            .unwrap(),
+        json!(false)
+    );
+    g.end_step(dino);
+    assert_eq!(
+        g.handle_query(dino, &json!({"type": "can_move", "x": 5, "y": 6}))
+            .unwrap(),
+        json!(true)
+    );
+}
+
+#[test]
+fn movement_rechecks_occupancy_after_a_carried_item_is_dropped_or_grabbed() {
+    let mut g = game();
+    let dino = by_fossil(g.as_mut());
+    grab(g.as_mut(), dino, 6, 7).unwrap();
+    assert_eq!(
+        g.handle_query(dino, &json!({"type": "can_move", "x": 6, "y": 6}))
+            .unwrap(),
+        json!(true)
+    );
+    put(g.as_mut(), dino, 6, 6).unwrap();
+    let before = g.snapshot();
+    refused(go(g.as_mut(), dino, 6, 6), "not free");
+    assert_eq!(g.snapshot(), before);
+    grab(g.as_mut(), dino, 6, 6).unwrap();
+    go(g.as_mut(), dino, 6, 6).unwrap();
+}
+
+#[test]
+fn enemy_dinos_block_movement_and_vacated_tiles_become_available() {
+    let mut g = game();
+    let (ours, theirs) = face_off(g.as_mut());
+    let before = g.snapshot();
+    refused(go(g.as_mut(), ours, 10, 6), "not free");
+    assert_eq!(g.snapshot(), before);
+    go(g.as_mut(), theirs, 11, 6).unwrap();
+    g.end_step(theirs);
+    go(g.as_mut(), ours, 10, 6).unwrap();
+    assert_eq!(me(g.as_ref(), ours)["pos"], json!({"x": 10, "y": 6}));
+}
+
+// DINOS CAN PASS THROUGH DIAGNAL WALL CORNERS, BUT NOT THROUGH WALLS THEMSELVES
+#[test]
+fn dinos_can_pass_diagonally_between_two_wall_corners() {
+    let map = drawn(&["........", ".LL...LL", ".LL.#.LL", "...#....", "........"]);
+    let mut g: Box<dyn DynGame> = Box::new(with_config(json!({"maps": [map]})).unwrap());
+    let dino = dino_at(g.as_mut(), 3, 2);
+    refused(go(g.as_mut(), dino, 4, 2), "not free");
+    refused(go(g.as_mut(), dino, 3, 3), "not free");
+    go(g.as_mut(), dino, 4, 3).unwrap();
+}
 
 #[test]
 fn grab_and_put_are_free_and_hold_one_thing() {
@@ -787,7 +875,7 @@ fn in_set(set_index: u32, config: Value) -> Result<Ucbc2027, EngineError> {
     ))
 }
 
-/// A map file in base64, drawn as rows: `L` lab, `f` a fossil, anything else empty.
+/// A map file in base64: `L` lab, `f` fossil, `#` wall, anything else empty.
 fn drawn(rows: &[&str]) -> String {
     use proto::{Environment, Item};
     let tiles = rows
@@ -797,6 +885,7 @@ fn drawn(rows: &[&str]) -> String {
             let (environment, item) = match ch {
                 'L' => (Environment::Lab, Item::None),
                 'f' => (Environment::Empty, Item::Fossil),
+                '#' => (Environment::Wall, Item::None),
                 _ => (Environment::Empty, Item::None),
             };
             proto::Tile {

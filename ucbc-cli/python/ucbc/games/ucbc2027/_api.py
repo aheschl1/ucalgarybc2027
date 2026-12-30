@@ -246,6 +246,11 @@ class Ucbc2027Api(Handle):
         reply: int = self._query({"type": "height"})
         return reply
 
+    def can_move(self, x: int, y: int) -> bool:
+        """Whether a move to this tile is legal now, without using movement or changing state."""
+        reply: bool = self._query({"type": "can_move", "x": x, "y": y})
+        return reply
+
     def can_merge(self, bot_id: int) -> bool:
         reply: bool = self._query({"type": "can_merge", "bot_id": bot_id})
         return reply
@@ -273,6 +278,7 @@ class Ucbc2027Api(Handle):
         return Spawned._from(self._act({"type": "spawn", "x": x, "y": y}))
 
     def move(self, x: int, y: int) -> Coord:
+        """Move to a free tile reachable within movement range, without crossing occupied or blocked cells."""
         return Coord._from(self._act({"type": "move", "x": x, "y": y}))
 
     def grab(self, x: int, y: int) -> ItemView:

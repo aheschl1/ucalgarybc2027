@@ -107,7 +107,7 @@ export default function Rules() {
 
         <Section id="board" title="The board">
           <p>
-            A grid up to 100×100, mirrored so both teams start alike. Each tile holds at most one
+            A grid up to 64×64, with a mirrored standard map so both teams start alike. Each tile holds at most one
             thing.
           </p>
           <Legend />
@@ -119,8 +119,17 @@ export default function Rules() {
             caption="The tiles 1 away from a dino."
           />
           <p>
-            Dinos can't stand on walls, labs, artifacts or beacons, but can slip diagonally between
-            two walls. Lava kills any dino that steps on it.
+            Dinos cannot enter walls, lab tiles, other dinos, or fossils lying on the ground.
+            Diagonal corner-passing is allowed, even between two walls. Artifacts, beacons, and lava
+            are not implemented in the current engine yet.
+          </p>
+          <p>
+            A dino currently moves up to 1 tile, once per turn. If movement range is increased later,
+            the destination must be reachable through free cells in at most that many adjacent steps:
+            you cannot jump over blockers, and detours must fit within the step budget. Movement is free.
+            Use <code>can_move(x, y)</code> to check without moving; a successful query does not reserve
+            the tile or spend the movement action. Staying on the same tile is not a move—use no action
+            or <code>noop()</code> instead.
           </p>
         </Section>
 

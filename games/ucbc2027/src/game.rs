@@ -30,6 +30,8 @@ pub enum Queries {
     LabId(Request<Coord, u64>),
     Width(Request<(), usize>),
     Height(Request<(), usize>),
+    /// Whether a move to this tile is legal now, without using movement or changing state.
+    CanMove(Request<Coord, bool>),
     CanMerge(Request<Target, bool>),
     CanSplit(Request<SplitTarget, bool>),
     CanAttack(Request<Target, bool>),
@@ -40,6 +42,7 @@ pub enum Queries {
 pub enum Action {
     Noop(Request<(), ()>),
     Spawn(Request<Coord, Spawned>),
+    /// Move to a free tile reachable within movement range, without crossing occupied or blocked cells.
     Move(Request<Coord, Coord>),
     /// Take a ground item or one stored fossil from any lab tile within action range.
     Grab(Request<Coord, ItemView>),
@@ -282,6 +285,9 @@ impl Game for Ucbc2027 {
             }
             Queries::Width(q) => Ok(q.reply(self.state.map.width())),
             Queries::Height(q) => Ok(q.reply(self.state.map.height())),
+            Queries::CanMove(q) => {
+                Ok(q.reply(self.outcome.is_none() && self.check_move(bot, *q).is_ok()))
+            }
             Queries::CanMerge(q) => Ok(
                 q.reply(self.outcome.is_none() && self.check_merge(bot, BotId(q.bot_id)).is_ok())
             ),

@@ -46,6 +46,15 @@ class DroppedPlaced:
 
 
 @dataclass(frozen=True)
+class EnvironmentArtifact:
+    """An artifact (also called a beacon). Ownership is dynamic state, not terrain."""
+
+    @classmethod
+    def _from(cls, d: dict[str, Any]) -> Self:
+        return cls()
+
+
+@dataclass(frozen=True)
 class EnvironmentEmpty:
 
     @classmethod
@@ -167,7 +176,7 @@ def _from_Dropped(d: dict[str, Any]) -> Dropped:
     raise ValueError(f"unknown Dropped type {d['type']!r}")
 
 
-Environment = EnvironmentEmpty | EnvironmentWall | EnvironmentLab
+Environment = EnvironmentEmpty | EnvironmentWall | EnvironmentArtifact | EnvironmentLab
 """What a tile is made of. Fixed for the whole set."""
 
 
@@ -177,6 +186,8 @@ def _from_Environment(d: dict[str, Any]) -> Environment:
             return EnvironmentEmpty._from(d)
         case "wall":
             return EnvironmentWall._from(d)
+        case "artifact":
+            return EnvironmentArtifact._from(d)
         case "lab":
             return EnvironmentLab._from(d)
     raise ValueError(f"unknown Environment type {d['type']!r}")
@@ -226,6 +237,21 @@ class Ucbc2027Api(Handle):
     def fossils(self) -> int:
         """Fossils currently stored in your team's lab, not carried or collected historically."""
         reply: int = self._query({"type": "fossils"})
+        return reply
+
+    def artifacts(self) -> int:
+        """Number of artifacts/beacons currently controlled by your team."""
+        reply: int = self._query({"type": "artifacts"})
+        return reply
+
+    def points(self) -> int:
+        """Current bones plus the end-game value of artifacts controlled now."""
+        reply: int = self._query({"type": "points"})
+        return reply
+
+    def artifact_owner(self, x: int, y: int) -> int | None:
+        """Owner of a visible artifact/beacon tile, or null if never claimed."""
+        reply: int | None = self._query({"type": "artifact_owner", "x": x, "y": y})
         return reply
 
     def item(self, x: int, y: int) -> ItemView | None:

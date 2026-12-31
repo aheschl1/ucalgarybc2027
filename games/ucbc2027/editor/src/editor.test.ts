@@ -78,6 +78,17 @@ it("makes a new map of the size asked for, clamped to 1 to 64", () => {
   expect(inputs.map((i) => i.value)).toEqual(["5", "64"]);
 });
 
+it("paints and saves artifacts using the beacon/artifact brush", async () => {
+  const { q, save, tiles, pointer, pick } = setup();
+  pick("artifact");
+  pointer("pointerdown", tiles()[17]!);
+  expect(tiles()[17]!.className).toBe("ed-tile ed-artifact");
+  q<HTMLButtonElement>(".ed-save").click();
+  await vi.waitFor(() => expect(save).toHaveBeenCalled());
+  const map = decode(save.mock.calls[0]![0]);
+  expect(map.tiles[17]!.environment).toBe(Environment.ARTIFACT);
+});
+
 it("saves the encoded map and reports how it went", async () => {
   const { q, save, tiles, pointer } = setup();
   pointer("pointerdown", tiles()[17]!);

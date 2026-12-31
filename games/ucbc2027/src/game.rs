@@ -24,6 +24,12 @@ pub enum Queries {
     SpawnCost(Request<(), u32>),
     /// Fossils currently stored in your team's lab, not carried or collected historically.
     Fossils(Request<(), u32>),
+    /// Number of artifacts/beacons currently controlled by your team.
+    Artifacts(Request<(), u32>),
+    /// Current bones plus the end-game value of artifacts controlled now.
+    Points(Request<(), u32>),
+    /// Owner of a visible artifact/beacon tile, or null if never claimed.
+    ArtifactOwner(Request<Coord, Option<u32>>),
     Item(Request<Coord, Option<ItemView>>),
     Environment(Request<Coord, Environment>),
     /// Bot ID of the lab on a visible lab tile; use it with can_attack/attack.
@@ -80,7 +86,7 @@ pub struct Ucbc2027 {
     pub(crate) bots: BotManager<Unit>,
     pub(crate) state: State,
     pub(crate) turn: Turn,
-    /// Latched when a combat hit destroys a lab; later cleanup cannot change the winner.
+    /// Latched on lab destruction or forfeit; later cleanup cannot change the winner.
     pub(crate) outcome: Option<Outcome>,
     seed: u64,
 }
@@ -250,6 +256,27 @@ impl Game for Ucbc2027 {
             Queries::Fossils(q) => {
                 Ok(q.reply(self.state.team(self.bots[bot].team()).fossil_count()))
             }
+            Queries::Artifacts(q) => Ok(q.reply(self.state.artifact_count(self.bots[bot].team()))),
+            Queries::Points(q) => Ok(q.reply(self.state.points(self.bots[bot].team()))),
+            Queries::ArtifactOwner(q) => {
+                let env = self.state.map.env(*q).ok_or_else(|| off_board(*q))?;
+                if !sees(*q) {
+                    return Err(unseen(*q));
+                }
+                if env != Environment::Artifact {
+                    return Err(QueryError::Rejected(format!(
+                        "{} is not an artifact tile",
+                        *q
+                    )));
+                }
+                let artifact = self
+                    .state
+                    .artifacts
+                    .iter()
+                    .find(|artifact| artifact.pos == *q)
+                    .expect("every artifact tile has ownership state");
+                Ok(q.reply(artifact.owner))
+            }
             Queries::Item(q) => {
                 let item = self.state.items.get(*q).ok_or_else(|| off_board(*q))?;
                 if !sees(*q) {
@@ -304,16 +331,18 @@ impl Game for Ucbc2027 {
         if self.outcome.is_some() {
             return Err(ActionError::SetOver);
         }
-        match action {
-            Action::Noop(a) => Ok(a.reply(())),
-            Action::Spawn(a) => Ok(a.reply(self.spawn(bot, *a)?)),
-            Action::Move(a) => Ok(a.reply(self.move_to(bot, *a)?)),
-            Action::Grab(a) => Ok(a.reply(self.grab(bot, *a)?)),
-            Action::Drop(a) => Ok(a.reply(self.drop(bot, *a)?)),
-            Action::Merge(a) => Ok(a.reply(self.merge(bot, BotId(a.bot_id))?)),
-            Action::Split(a) => Ok(a.reply(self.split(bot, *a)?)),
-            Action::Attack(a) => Ok(a.reply(self.attack(bot, BotId(a.bot_id))?)),
-        }
+        let answer = match action {
+            Action::Noop(a) => a.reply(()),
+            Action::Spawn(a) => a.reply(self.spawn(bot, *a)?),
+            Action::Move(a) => a.reply(self.move_to(bot, *a)?),
+            Action::Grab(a) => a.reply(self.grab(bot, *a)?),
+            Action::Drop(a) => a.reply(self.drop(bot, *a)?),
+            Action::Merge(a) => a.reply(self.merge(bot, BotId(a.bot_id))?),
+            Action::Split(a) => a.reply(self.split(bot, *a)?),
+            Action::Attack(a) => a.reply(self.attack(bot, BotId(a.bot_id))?),
+        };
+        self.update_artifacts();
+        Ok(answer)
     }
 
     fn end_step(&mut self, _bot: BotId) {
@@ -339,6 +368,8 @@ impl Game for Ucbc2027 {
             }
             Unit::Lab(_) => {} // Cleanup must never overturn a completed result.
         }
+        // Dino cleanup has already cleared its tile; the engine removes the bot next.
+        self.update_artifacts();
     }
 
     fn end_tick(&mut self) {
@@ -365,7 +396,7 @@ impl Game for Ucbc2027 {
             return outcome.clone();
         }
         let field = self.state.team_ids();
-        let field = most(field, |team| self.state.team(team).points());
+        let field = most(field, |team| self.state.points(team));
         if let [winner] = field[..] {
             return Outcome::win(winner).with_detail("most points");
         }
@@ -401,12 +432,16 @@ impl Game for Ucbc2027 {
                 .filter(|&(_, item)| matches!(item, Some(Item::Fossil(_))))
                 .map(|(at, _)| at)
                 .collect(),
+            artifacts: state.artifacts.clone(),
             teams: state
                 .teams
                 .iter()
-                .map(|t| TeamView {
+                .enumerate()
+                .map(|(team, t)| TeamView {
                     bones: t.bones,
                     fossils: t.fossil_count(),
+                    artifacts: state.artifact_count(TeamId(team as u32)),
+                    points: state.points(TeamId(team as u32)),
                 })
                 .collect(),
         }

@@ -11,6 +11,9 @@ export type Environment =
       type: "wall";
     }
   | {
+      type: "artifact";
+    }
+  | {
       team: number;
       type: "lab";
     };
@@ -104,6 +107,10 @@ export interface Ucbc2027Api {
  */
 export interface Snapshot {
   /**
+   * Artifacts/beacons and their current controlling teams.
+   */
+  artifacts?: ArtifactView[];
+  /**
    * Rows of tiles, `environment[y][x]`.
    */
   environment: Environment[][];
@@ -121,6 +128,13 @@ export interface Snapshot {
    */
   units: UnitEntry[];
 }
+export interface ArtifactView {
+  /**
+   * None until the first dino claims this hill. Ownership persists when empty.
+   */
+  owner?: number | null;
+  pos: Coord;
+}
 /**
  * A tile: `x` grows to the right, `y` downward.
  */
@@ -129,11 +143,19 @@ export interface Coord {
   y: number;
 }
 export interface TeamView {
+  /**
+   * Artifacts currently controlled; no per-tick income is awarded for these.
+   */
+  artifacts?: number;
   bones: number;
   /**
    * Currently stored in the lab; decreases when fossils are withdrawn or stolen.
    */
   fossils: number;
+  /**
+   * Bones plus the end-game value of currently controlled artifacts.
+   */
+  points?: number;
 }
 /**
  * A tile: `x` grows to the right, `y` downward.

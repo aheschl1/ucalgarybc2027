@@ -225,7 +225,7 @@ ucbc2027    the competition game and the default build. Labs spawn dinos for bon
             `environment` queries answer only within its vision (`me().vision`): 2
             tiles from a lab's footprint, 3 from a dino plus 1 every two levels. At
             the tick limit the most
-            points (bones held) win, then most fossils, then the highest level dino,
+             points (bones held plus 100 per controlled artifact) win, then most fossils, then the highest level dino,
             then a coin toss on the set's seed.
 tictactoe   the example game, and what the bot-runtime tests play.
 ```

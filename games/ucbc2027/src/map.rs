@@ -19,6 +19,8 @@ pub const MAX_SIDE: u32 = 64;
 pub enum Environment {
     Empty,
     Wall,
+    /// An artifact (also called a beacon). Ownership is dynamic state, not terrain.
+    Artifact,
     /// One of a team's four lab tiles.
     Lab {
         team: u32,
@@ -67,6 +69,7 @@ pub struct Map {
     /// Each lab's top-left tile, indexed by team.
     labs: [Coord; 2],
     fossils: Vec<Coord>,
+    artifacts: Vec<Coord>,
 }
 
 impl Map {
@@ -113,6 +116,10 @@ impl Map {
         &self.fossils
     }
 
+    pub fn artifacts(&self) -> &[Coord] {
+        &self.artifacts
+    }
+
     pub fn rows(&self) -> impl Iterator<Item = &[Environment]> {
         self.env.rows()
     }
@@ -143,6 +150,7 @@ impl TryFrom<proto::Map> for Map {
         let mut env = Grid::filled(width, height, Environment::Empty);
         let mut lab_tiles = Grid::filled(width, height, false);
         let mut fossils = Vec::new();
+        let mut artifacts = Vec::new();
         for (i, tile) in tiles.into_iter().enumerate() {
             let c = Coord::new(i % width, i / width);
             let environment = proto::Environment::try_from(tile.environment)
@@ -153,6 +161,10 @@ impl TryFrom<proto::Map> for Map {
                 proto::Environment::Empty => {}
                 proto::Environment::Wall => env[c] = Environment::Wall,
                 proto::Environment::Lab => lab_tiles[c] = true,
+                proto::Environment::Artifact => {
+                    env[c] = Environment::Artifact;
+                    artifacts.push(c);
+                }
             }
             match item {
                 proto::Item::None => {}
@@ -180,7 +192,12 @@ impl TryFrom<proto::Map> for Map {
         let labs: [Coord; 2] = labs
             .try_into()
             .map_err(|labs: Vec<Coord>| MapError::LabCount(labs.len()))?;
-        Ok(Self { env, labs, fossils })
+        Ok(Self {
+            env,
+            labs,
+            fossils,
+            artifacts,
+        })
     }
 }
 
@@ -200,6 +217,7 @@ mod tests {
                     '#' => (E::Wall, I::None),
                     'L' => (E::Lab, I::None),
                     'f' => (E::Empty, I::Fossil),
+                    'A' => (E::Artifact, I::None),
                     _ => panic!("unknown tile {ch:?}"),
                 };
                 proto::Tile {
@@ -265,6 +283,17 @@ mod tests {
         assert_eq!(map.env(Coord::new(2, 1)), Some(Environment::Wall));
         assert_eq!(map.env(Coord::new(3, 2)), Some(Environment::Empty));
         assert_eq!(map.fossils(), [Coord::new(3, 2)]);
+    }
+
+    #[test]
+    fn artifacts_are_single_tile_blockers_and_cannot_hold_ground_fossils() {
+        let mut file = draw(&["LLA.LL", "LL..LL", "..A..."]);
+        let map = Map::decode(&file.encode_to_vec()).unwrap();
+        assert_eq!(map.artifacts(), [Coord::new(2, 0), Coord::new(2, 2)]);
+        assert_eq!(map.env(Coord::new(2, 0)), Some(Environment::Artifact));
+        assert!(!map.walkable(Coord::new(2, 0)));
+        file.tiles[2].item = proto::Item::Fossil as i32;
+        assert!(refused(&file.encode_to_vec()).contains("not on an empty tile"));
     }
 
     #[test]

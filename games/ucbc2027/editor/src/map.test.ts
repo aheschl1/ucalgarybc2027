@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { blank, decode, encode, labs, paint } from "./map.ts";
 import { Environment, Item, type Map } from "./map_pb.ts";
 
-const SYMBOL = { [Environment.EMPTY]: ".", [Environment.WALL]: "#", [Environment.LAB]: "L" };
+const SYMBOL = { [Environment.EMPTY]: ".", [Environment.WALL]: "#", [Environment.LAB]: "L", [Environment.ARTIFACT]: "A" };
 
 /** The map as rows: `.` empty, `#` wall, `L` lab, `f` fossil. */
 function rows(map: Map): string[] {
@@ -47,6 +47,17 @@ describe("paint", () => {
 });
 
 describe("encode and decode", () => {
+  it("round-trips mirrored artifacts as single-tile terrain, clearing ground items", () => {
+    const map = blank(5, 3);
+    paint(map, 1, 1, "fossil", "left-right");
+    expect(paint(map, 1, 1, "artifact", "left-right")).toEqual([6, 8]);
+    const back = decode(encode(map));
+    expect(rows(back)).toEqual([".....", ".A.A.", "....."]);
+    expect(back.tiles[6]!.item).toBe(Item.NONE);
+    paint(back, 1, 1, "empty", "left-right");
+    expect(rows(back)).toEqual([".....", ".....", "....."]);
+  });
+
   it("round-trip a map", () => {
     const map = blank(3, 2);
     paint(map, 0, 0, "lab", "none");

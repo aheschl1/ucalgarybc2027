@@ -79,6 +79,37 @@ def test_step_toward_goes_diagonal_then_falls_back() -> None:
     assert moves == [Coord(4, 4)]
 
 
+def test_artifact_queries_and_environment_use_the_generated_api() -> None:
+    from ucbc.games.ucbc2027 import EnvironmentArtifact
+
+    calls: list[dict[str, Any]] = []
+
+    def bridge(name: str, payload: dict[str, Any]) -> dict[str, Any]:
+        assert name == "query"
+        calls.append(payload)
+        replies = {
+            "artifacts": 2,
+            "points": 240,
+            "artifact_owner": None if payload.get("x") == 3 else 1,
+            "environment": {"type": "artifact"},
+        }
+        return {"ok": replies[payload["type"]]}
+
+    handle = Ucbc2027Handle(Identity(2, 0, "a", 0, "ucbc2027"), bridge)
+    assert handle.artifacts() == 2
+    assert handle.points() == 240
+    assert handle.artifact_owner(3, 4) is None
+    assert handle.artifact_owner(5, 4) == 1
+    assert isinstance(handle.environment(5, 4), EnvironmentArtifact)
+    assert calls == [
+        {"type": "artifacts"},
+        {"type": "points"},
+        {"type": "artifact_owner", "x": 3, "y": 4},
+        {"type": "artifact_owner", "x": 5, "y": 4},
+        {"type": "environment", "x": 5, "y": 4},
+    ]
+
+
 def test_step_toward_raises_the_first_refusal_and_stays_on_the_board() -> None:
     handle, moves = dino_at(0, 3, {(0, 2), (1, 2)})
     with pytest.raises(ActionError, match=r"\(0, 2\)"):

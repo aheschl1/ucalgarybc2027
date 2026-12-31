@@ -61,6 +61,8 @@ function Info() {
             <th className="ucbc-num">Bones</th>
             <th className="ucbc-num">Fossils</th>
             <th className="ucbc-num">Dinos</th>
+            <th className="ucbc-num">Artifacts</th>
+            <th className="ucbc-num">Points</th>
           </tr>
         </thead>
         <tbody>
@@ -73,6 +75,8 @@ function Info() {
               <td className="ucbc-num">{t.bones}</td>
               <td className="ucbc-num">{t.fossils}</td>
               <td className="ucbc-num">{s.units.filter((u) => u.type === "dino" && u.team === i).length}</td>
+              <td className="ucbc-num">{t.artifacts ?? 0}</td>
+              <td className="ucbc-num">{t.points ?? t.bones}</td>
             </tr>
           ))}
         </tbody>

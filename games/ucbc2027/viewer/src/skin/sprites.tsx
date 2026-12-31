@@ -51,6 +51,18 @@ export function FossilSprite() {
   return <Picture href={useSkin().fossil} />;
 }
 
+/** A neutral or team-colored beacon; owner changes are a dynamic board layer. */
+export function ArtifactSprite({ owner }: { owner: number | null }) {
+  const color = owner == null ? "#d4a72c" : `var(--ucbc-team-${owner})`;
+  return (
+    <g className="u27-artifact" data-owner={owner ?? "neutral"}>
+      <title>{owner == null ? "Unclaimed artifact (beacon)" : `Artifact (beacon): team ${owner}`}</title>
+      <rect x={3} y={3} width={10} height={10} rx={2} fill="#292524" stroke={color} />
+      <path d="M8 4 L12 8 L8 12 L4 8 Z" fill={color} />
+    </g>
+  );
+}
+
 function HeldDino({ item }: { item: Of<ItemView, "dino"> }) {
   return <Picture href={dinoFrames(useSkin(), item.team, item.level)[0]!} />;
 }
@@ -79,7 +91,9 @@ function Dino({ unit }: { unit: Of<UnitEntry, "dino"> }) {
   );
 }
 
-const tiles: Sprites<Environment, "tile"> = { empty: EmptyTile, wall: WallTile, lab: LabTile };
+const tiles: Sprites<Environment, "tile"> = {
+  empty: EmptyTile, wall: WallTile, lab: LabTile, artifact: EmptyTile,
+};
 const items: Sprites<ItemView, "item"> = { fossil: FossilSprite, dino: HeldDino };
 const units: Sprites<UnitEntry, "unit"> = { lab: Lab, dino: Dino };
 

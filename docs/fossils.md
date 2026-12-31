@@ -45,7 +45,7 @@ payment uses the lower amount. Carrying a stolen fossil earns no income; the
 new owner benefits only after depositing it at their own lab. Theft does not
 refund bones previously earned by the victim.
 
-At the tick limit, after remaining-bone points tie, the team with **more fossils
+At the tick limit, after points (remaining bones plus controlled artifacts) tie, the team with **more fossils
 currently in its lab inventory** wins the fossil tie-break. Lifetime collections
 do not count. Replay team counts use this same current inventory count; lab
 inventory contents are not exposed as new enemy-global queries or ground items.

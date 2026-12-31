@@ -32,3 +32,5 @@ pub const MOVE_RANGE: usize = 1;
 pub const ACTION_RANGE: usize = 1;
 pub const BASE_INCOME: u32 = 1;
 pub const INCOME_PER_FOSSIL: u32 = 1;
+/// Awarded for each artifact controlled at the end, not accumulated per tick.
+pub const POINTS_PER_ARTIFACT: u32 = 100;

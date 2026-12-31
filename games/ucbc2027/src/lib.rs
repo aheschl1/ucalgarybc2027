@@ -1,6 +1,7 @@
 //! The UCBC 2027 competition game.
 
 mod actions;
+mod artifacts;
 mod coord;
 pub mod damage;
 pub mod economy;

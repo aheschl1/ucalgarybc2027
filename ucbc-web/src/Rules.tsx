@@ -25,8 +25,7 @@ const LEGEND = [
   [dino("a", 1), "red dino"],
   [dino("b", 1), "blue dino"],
   [sprites.lava, "lava"],
-  [sprites.artifact, "artifact"],
-  [sprites.beacon, "beacon"],
+  [sprites.beacon, "artifact / beacon"],
 ] as const;
 
 const DAMAGE = [
@@ -119,9 +118,9 @@ export default function Rules() {
             caption="The tiles 1 away from a dino."
           />
           <p>
-            Dinos cannot enter walls, lab tiles, other dinos, or fossils lying on the ground.
-            Diagonal corner-passing is allowed, even between two walls. Artifacts, beacons, and lava
-            are not implemented in the current engine yet.
+            Dinos cannot enter walls, lab tiles, artifacts/beacons, other dinos, or fossils lying on
+            the ground. Diagonal corner-passing is allowed, even between two walls. Lava is not
+            implemented in the current engine yet.
           </p>
           <p>
             A dino currently moves up to 1 tile, once per turn. If movement range is increased later,
@@ -208,29 +207,27 @@ export default function Rules() {
 
         <Section id="artifacts" title="Artifacts">
           <p>
-            Claim an artifact by placing a beacon on it, for bones. A beacon starts at level 1 with
-            high health; spend more bones to level it up. Enemies can attack it, with the same
-            damage as against dinos.
+            Artifacts and beacons are the same single-tile structure. Control them king-of-the-hill
+            style: the first dino touching one, including diagonally, claims it for its team. Claiming
+            is automatic and free; you cannot stand on the artifact itself.
           </p>
           <Tiles rows={[".  .  .", "*o a1 .", ".  .  ."]} caption="A claimed artifact." />
-          <p>Each claimed artifact is worth 100 points and powers up your dinos:</p>
-          <table>
-            <tbody>
-              <tr>
-                <td>Long arm</td>
-                <td>+1 attack range</td>
-              </tr>
-              <tr>
-                <td>Long neck</td>
-                <td>+1 vision</td>
-              </tr>
-              <tr>
-                <td>Tooth</td>
-                <td>more damage</td>
-              </tr>
-            </tbody>
-          </table>
-          <p>A level <em>n</em> beacon powers up your dinos of level <em>n</em> and below.</p>
+          <p>
+            While any of the controlling team’s dinos remain adjacent, enemy dinos cannot take it.
+            Once all friendly guards leave or die, an adjacent enemy claims it immediately—even if
+            that enemy was already there. Empty hills keep their last owner until an enemy arrives.
+            Actions resolve in order, so the first arrival wins a race to an unclaimed hill.
+          </p>
+          <p>
+            Each artifact controlled at the end is worth 100 points. Ownership is not accumulated
+            over time and gives no bone income. There is no separate beacon to build, upgrade, or
+            destroy, and artifact stat bonuses are not implemented yet.
+          </p>
+          <p>
+            Use <code>artifact_owner(x, y)</code> on a visible artifact tile to query its team, or
+            <code>None</code> if unclaimed. <code>artifacts()</code> counts your controlled hills;
+            <code>points()</code> returns your current bones plus their end-game value.
+          </p>
         </Section>
 
         <Section id="merge" title="Merge and split">
@@ -305,7 +302,7 @@ export default function Rules() {
         <Section id="vision" title="Vision">
           <p>
             A bot sees a square around it: 2 from a lab's edge, 3 for a dino, plus 1 for every 2
-            levels after the first, plus any artifact bonus. Looking further raises an error.
+            levels after the first. Artifact vision bonuses are not implemented. Looking further raises an error.
           </p>
           <p>
             Your own level and health, and your team's bones, fossils and artifacts, are always
@@ -320,7 +317,7 @@ export default function Rules() {
             the set. Otherwise, after 1000 ticks, the team with:
           </p>
           <ol className="numbered">
-            <li>the most points: 1 per unspent bone, 100 per claimed artifact,</li>
+            <li>the most points: 1 per unspent bone, 100 per artifact controlled at the end,</li>
             <li>then the most fossils currently stored in the lab,</li>
             <li>then the highest-level dino,</li>
             <li>then a coin toss.</li>

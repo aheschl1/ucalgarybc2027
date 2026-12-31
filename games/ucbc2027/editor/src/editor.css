@@ -169,3 +169,18 @@
 .ed-brush.ed-fossil::before {
   background-image: url("../../viewer/assets/map/items/fossil.png");
 }
+
+/* Artifacts and beacons are the same single-tile king-of-the-hill structure. */
+.ed-tile.ed-artifact::after {
+  content: "◆";
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: #d4a72c;
+  text-shadow: 0 0 2px #1c1917;
+}
+
+.ed-brush.ed-artifact::before {
+  content: "◆";
+  color: #d4a72c;
+}

@@ -35,7 +35,8 @@ max(1, floor((base attack + attack bonus) * K
 ```
 
 - `CombatStats::from_level` currently sets base attack and base defense equal to
-  dino level. All artifact bonuses are zero in live combat until artifacts exist.
+  dino level. Artifact bonuses are zero in live combat; the current artifacts
+  provide king-of-the-hill control and end-game score, not stat buffs.
 - The stat mapping lives separately from the formulas so future weapon/artifact
   systems can supply effective stats without rewriting the math.
 - `DEFENSE_SCALE` in `rules.rs` sets K, initially **10**. Its `NonZeroU32` type

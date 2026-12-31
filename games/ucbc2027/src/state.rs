@@ -5,6 +5,7 @@ use crate::grid::Grid;
 use crate::map::Map;
 use crate::rules;
 use crate::unit::Dino;
+use crate::view::ArtifactView;
 
 /// A fossil's identity for the set, preserved on the ground, while carried, and
 /// through lab deposits, withdrawals, theft, and recovery after death.
@@ -39,10 +40,6 @@ impl TeamState {
         }
     }
 
-    pub fn points(&self) -> u32 {
-        self.bones
-    }
-
     pub fn fossil_count(&self) -> u32 {
         // A map has at most MAX_SIDE² fossils, and actions only move existing IDs.
         self.lab_inventory.len() as u32
@@ -70,6 +67,7 @@ pub struct State {
     pub items: Grid<Option<Item>>,
     /// Indexed by team.
     pub teams: Vec<TeamState>,
+    pub artifacts: Vec<ArtifactView>,
 }
 
 impl State {
@@ -81,11 +79,17 @@ impl State {
             items[at] = Some(Item::Fossil(FossilId(id as u64)));
         }
         let teams = (0..map.teams()).map(|_| TeamState::new()).collect();
+        let artifacts = map
+            .artifacts()
+            .iter()
+            .map(|&pos| ArtifactView { pos, owner: None })
+            .collect();
         Self {
             tick: 0,
             map,
             items,
             teams,
+            artifacts,
         }
     }
 
@@ -102,6 +106,20 @@ impl State {
 
     pub fn team_ids(&self) -> Vec<TeamId> {
         (0..self.teams.len() as u32).map(TeamId).collect()
+    }
+
+    pub fn artifact_count(&self, team: TeamId) -> u32 {
+        self.artifacts
+            .iter()
+            .filter(|artifact| artifact.owner == Some(team.0))
+            .count() as u32
+    }
+
+    pub fn points(&self, team: TeamId) -> u32 {
+        self.team(team).bones.saturating_add(
+            self.artifact_count(team)
+                .saturating_mul(rules::POINTS_PER_ARTIFACT),
+        )
     }
 
     pub fn team(&self, team: TeamId) -> &TeamState {

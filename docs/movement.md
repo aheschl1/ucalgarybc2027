@@ -24,8 +24,8 @@ is resolved atomically: no other bot runs between its steps.
 
 Range-1 and other adjacent moves use a fast path with no search allocation.
 This preserves today's rules while preparing validation for future range buffs.
-Artifact, beacon, and lava mechanics are not implemented by this change; future
-hazards would also need their own path-effect resolution.
+Artifacts/beacons are non-walkable terrain (see `artifacts.md`). Lava is not
+implemented; future hazards would also need their own path-effect resolution.
 
 ## Bot API
 

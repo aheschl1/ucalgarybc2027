@@ -55,9 +55,9 @@ it("draws the board in layers, a table of team counts, and the set's step order"
 
   const rows = [...info.querySelectorAll("tr")].map((r) => [...r.cells].map((c) => c.textContent));
   expect(rows).toEqual([
-    ["Team", "Bones", "Fossils", "Dinos"],
-    ["alpha", "50", "0", "1"],
-    ["beta", "40", "2", "0"],
+    ["Team", "Bones", "Fossils", "Dinos", "Artifacts", "Points"],
+    ["alpha", "50", "0", "1", "0", "50"],
+    ["beta", "40", "2", "0", "0", "40"],
   ]);
   expect(info.querySelector(".ucbc-muted")?.textContent).toBe("beta steps first, then alpha");
 
@@ -86,6 +86,35 @@ it("draws the board in layers, a table of team counts, and the set's step order"
   expect(attrs(dino!.querySelectorAll(".u27-held image"), "href")).toEqual([assets.fossil]);
   expect(svg.querySelector(".u27-selected")).toBeNull();
   expect(svg.querySelector(".u27-vision")).toBeNull();
+});
+
+it("updates artifact ownership within a set and displays server-scored points", () => {
+  const state: Snapshot = {
+    tick: 0,
+    environment: [[{ type: "artifact" }, { type: "artifact" }]],
+    units: [], fossils: [],
+    artifacts: [{ pos: { x: 0, y: 0 }, owner: null }, { pos: { x: 1, y: 0 }, owner: 1 }],
+    teams: [
+      { bones: 50, fossils: 0, artifacts: 0, points: 50 },
+      { bones: 40, fossils: 0, artifacts: 1, points: 140 },
+    ],
+  };
+  const frame = { state, tick: null, set, teams };
+  const board = render(at(frame, <Board />));
+  expect(attrs(board.container.querySelectorAll(".u27-artifact"), "data-owner")).toEqual(["neutral", "1"]);
+  const next = {
+    ...state,
+    artifacts: state.artifacts!.map((artifact) => ({ ...artifact, owner: 0 })),
+    teams: [
+      { bones: 50, fossils: 0, artifacts: 2, points: 250 },
+      { bones: 40, fossils: 0, artifacts: 0, points: 40 },
+    ],
+  };
+  board.rerender(at({ ...frame, state: next }, <Board />));
+  expect(attrs(board.container.querySelectorAll(".u27-artifact"), "data-owner")).toEqual(["0", "0"]);
+  const info = render(at({ ...frame, state: next }, <Info />)).container;
+  const rows = [...info.querySelectorAll("tbody tr")].map((r) => [...r.querySelectorAll("td")].map((c) => c.textContent));
+  expect(rows).toEqual([["alpha", "50", "0", "0", "2", "250"], ["beta", "40", "0", "0", "0", "40"]]);
 });
 
 it("selects a dino or a lab by its footprint, and shows the selected unit", () => {

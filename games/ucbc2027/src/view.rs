@@ -65,6 +65,19 @@ pub struct TeamView {
     pub bones: u32,
     /// Currently stored in the lab; decreases when fossils are withdrawn or stolen.
     pub fossils: u32,
+    /// Artifacts currently controlled; no per-tick income is awarded for these.
+    #[serde(default)]
+    pub artifacts: u32,
+    /// Bones plus the end-game value of currently controlled artifacts.
+    #[serde(default)]
+    pub points: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ArtifactView {
+    pub pos: Coord,
+    /// None until the first dino claims this hill. Ownership persists when empty.
+    pub owner: Option<u32>,
 }
 
 /// The whole set after a tick.
@@ -77,6 +90,9 @@ pub struct Snapshot {
     pub units: Vec<UnitEntry>,
     /// Fossils lying on the board.
     pub fossils: Vec<Coord>,
+    /// Artifacts/beacons and their current controlling teams.
+    #[serde(default)]
+    pub artifacts: Vec<ArtifactView>,
     /// Indexed by team.
     pub teams: Vec<TeamView>,
 }

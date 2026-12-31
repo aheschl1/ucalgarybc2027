@@ -2,7 +2,7 @@ import { useFrame, useSelection } from "@ucbc/viewer";
 import { useMemo } from "react";
 
 import type { Coord, Environment, UnitEntry } from "./api.gen.ts";
-import { CELL, FossilSprite, TileSprite, UnitSprite } from "./skin/sprites.tsx";
+import { ArtifactSprite, CELL, FossilSprite, TileSprite, UnitSprite } from "./skin/sprites.tsx";
 import { useSnapshot } from "./snapshot.ts";
 
 /** Tiles a unit covers on each side; a lab's footprint is `lab_footprint` in map.rs. */
@@ -74,6 +74,13 @@ export function Board() {
       }}
     >
       <g className="u27-terrain">{terrain}</g>
+      <g className="u27-artifacts">
+        {(s.artifacts ?? []).map((artifact) => (
+          <g key={`${artifact.pos.x},${artifact.pos.y}`} transform={at(artifact.pos)}>
+            <ArtifactSprite owner={artifact.owner ?? null} />
+          </g>
+        ))}
+      </g>
       <g className="u27-items">
         {s.fossils.map((tile, i) => (
           <g key={i} transform={at(tile)}>

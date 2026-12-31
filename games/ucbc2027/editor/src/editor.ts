@@ -20,7 +20,7 @@ const NEW_SIZE = 16;
 const MAX_SIDE = 64;
 // A map has a lab for each of two teams.
 const TEAMS = 2;
-const BRUSHES: Brush[] = ["empty", "wall", "lab", "fossil"];
+const BRUSHES: Brush[] = ["empty", "wall", "lab", "fossil", "artifact"];
 const MIRRORS: [Mirror, string][] = [
   ["none", "No mirror"],
   ["left-right", "Mirror left-right"],
@@ -30,6 +30,7 @@ const ENVIRONMENT = {
   [Environment.EMPTY]: "empty",
   [Environment.WALL]: "wall",
   [Environment.LAB]: "lab",
+  [Environment.ARTIFACT]: "artifact",
 };
 
 function h<K extends keyof HTMLElementTagNameMap>(

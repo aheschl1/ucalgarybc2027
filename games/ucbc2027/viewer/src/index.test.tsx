@@ -55,9 +55,9 @@ it("draws the board in layers, a table of team counts, and the set's step order"
 
   const rows = [...info.querySelectorAll("tr")].map((r) => [...r.cells].map((c) => c.textContent));
   expect(rows).toEqual([
-    ["Team", "Bones", "Fossils", "Dinos", "Artifacts", "Points"],
-    ["alpha", "50", "0", "1", "0", "50"],
-    ["beta", "40", "2", "0", "0", "40"],
+    ["Team", "Bones", "Fossils", "Dinos", "Artifacts", "Points", "Buffs (A/D/S/M)"],
+    ["alpha", "50", "0", "1", "0", "50", "0 / 0 / 0 / 0"],
+    ["beta", "40", "2", "0", "0", "40", "0 / 0 / 0 / 0"],
   ]);
   expect(info.querySelector(".ucbc-muted")?.textContent).toBe("beta steps first, then alpha");
 
@@ -106,7 +106,7 @@ it("updates artifact ownership within a set and displays server-scored points", 
     ...state,
     artifacts: state.artifacts!.map((artifact) => ({ ...artifact, owner: 0 })),
     teams: [
-      { bones: 50, fossils: 0, artifacts: 2, points: 250 },
+      { bones: 50, fossils: 0, artifacts: 2, points: 250, buffs: { attack: 2, defense: 0, sight: 0, movement: 0 } },
       { bones: 40, fossils: 0, artifacts: 0, points: 40 },
     ],
   };
@@ -114,7 +114,22 @@ it("updates artifact ownership within a set and displays server-scored points", 
   expect(attrs(board.container.querySelectorAll(".u27-artifact"), "data-owner")).toEqual(["0", "0"]);
   const info = render(at({ ...frame, state: next }, <Info />)).container;
   const rows = [...info.querySelectorAll("tbody tr")].map((r) => [...r.querySelectorAll("td")].map((c) => c.textContent));
-  expect(rows).toEqual([["alpha", "50", "0", "0", "2", "250"], ["beta", "40", "0", "0", "0", "40"]]);
+  expect(rows).toEqual([["alpha", "50", "0", "0", "2", "250", "2 / 0 / 0 / 0"], ["beta", "40", "0", "0", "0", "40", "0 / 0 / 0 / 0"]]);
+});
+
+it("renders the correct character above each artifact, including neutral ones", () => {
+  const state: Snapshot = {
+    tick: 0, environment: [[{ type: "artifact" }, { type: "artifact" }, { type: "artifact" }, { type: "artifact" }]],
+    units: [], fossils: [], teams: [],
+    artifacts: (["attack", "defense", "sight", "movement"] as const).map((kind, x) => ({
+      pos: { x, y: 0 }, owner: x % 2 === 0 ? null : 1, kind,
+    })),
+  };
+  const board = render(at({ state, tick: null, set, teams }, <Board />)).container;
+  expect([...board.querySelectorAll(".u27-artifact-label")].map((el) => el.textContent)).toEqual(["A", "D", "S", "M"]);
+  expect(attrs(board.querySelectorAll(".u27-artifact"), "data-kind")).toEqual(["attack", "defense", "sight", "movement"]);
+  // The marker starts at y=6, with a readable character above it at y=4 even on row 0.
+  expect(attrs(board.querySelectorAll(".u27-artifact-label"), "y")).toEqual(["4", "4", "4", "4"]);
 });
 
 it("selects a dino or a lab by its footprint, and shows the selected unit", () => {

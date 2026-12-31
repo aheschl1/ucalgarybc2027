@@ -40,6 +40,7 @@
 
 .ed-brushes {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
 }
 
@@ -172,15 +173,23 @@
 
 /* Artifacts and beacons are the same single-tile king-of-the-hill structure. */
 .ed-tile.ed-artifact::after {
-  content: "◆";
+  content: attr(data-artifact);
   display: grid;
-  place-items: center;
+  place-items: start center;
   height: 100%;
   color: #d4a72c;
   text-shadow: 0 0 2px #1c1917;
+  font-weight: bold;
 }
 
-.ed-brush.ed-artifact::before {
+.ed-tile.ed-artifact {
+  background-image: url("../../viewer/assets/map/items/beacon.png"), url("../../viewer/assets/map/environment/dirt.png");
+}
+
+.ed-brush.ed-artifact::before,
+.ed-brush.ed-artifact-defense::before,
+.ed-brush.ed-artifact-sight::before,
+.ed-brush.ed-artifact-movement::before {
   content: "◆";
   color: #d4a72c;
 }

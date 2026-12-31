@@ -221,12 +221,29 @@ export default function Rules() {
           <p>
             Each artifact controlled at the end is worth 100 points. Ownership is not accumulated
             over time and gives no bone income. There is no separate beacon to build, upgrade, or
-            destroy, and artifact stat bonuses are not implemented yet.
+            destroy.
+          </p>
+          <table>
+            <thead><tr><th>Character</th><th>Buff per owned artifact</th></tr></thead>
+            <tbody>
+              <tr><td>A</td><td>+1 attack strength, not attack range</td></tr>
+              <tr><td>D</td><td>+1 defense</td></tr>
+              <tr><td>S</td><td>+1 sight radius</td></tr>
+              <tr><td>M</td><td>+1 movement range, still one move per turn</td></tr>
+            </tbody>
+          </table>
+          <p>
+            Bonuses apply to all friendly dinos and identical types stack. They are gained and lost
+            immediately with control; empty owned hills keep their buffs. They do not change dino
+            levels, health, action range, attack range, or lab stats. Longer moves still require a
+            free path and capture hills only at their destination.
           </p>
           <p>
             Use <code>artifact_owner(x, y)</code> on a visible artifact tile to query its team, or
             <code>None</code> if unclaimed. <code>artifacts()</code> counts your controlled hills;
             <code>points()</code> returns your current bones plus their end-game value.
+            Use <code>artifact_kind(x, y)</code> for a visible hill’s type, <code>buffs()</code> for
+            your team’s totals, and <code>stats()</code> for your dino’s effective stats and ranges.
           </p>
         </Section>
 
@@ -260,6 +277,10 @@ export default function Rules() {
             base attack and defense equal the dinos’ levels, with armor scaling K = 10.
             With no artifact bonuses, damage is max(1, floor(attacker level × 10 / (10 + target level))).
             Equal-level attacks are no longer fixed at 2 damage. Health never drops below 0.
+          </p>
+          <p>
+            With artifact buffs, use attacker level + owned A count for attack, and target level +
+            the target team’s owned D count for defense. Damage remains floored with a minimum of 1.
           </p>
           <table className="flags">
             <tbody>
@@ -302,7 +323,8 @@ export default function Rules() {
         <Section id="vision" title="Vision">
           <p>
             A bot sees a square around it: 2 from a lab's edge, 3 for a dino, plus 1 for every 2
-            levels after the first. Artifact vision bonuses are not implemented. Looking further raises an error.
+            levels after the first, plus 1 for each owned S artifact. Labs get no artifact vision
+            bonus. Looking further raises an error.
           </p>
           <p>
             Your own level and health, and your team's bones, fossils and artifacts, are always

@@ -89,6 +89,21 @@ it("paints and saves artifacts using the beacon/artifact brush", async () => {
   expect(map.tiles[17]!.environment).toBe(Environment.ARTIFACT);
 });
 
+it("shows A/D/S/M labels and saves the selected buff types", async () => {
+  const { q, save, tiles, pointer, pick } = setup();
+  for (const [i, brush] of ["artifact", "artifact-defense", "artifact-sight", "artifact-movement"].entries()) {
+    pick(brush);
+    pointer("pointerdown", tiles()[i]!);
+  }
+  expect(tiles().slice(0, 4).map((tile) => tile.dataset.artifact)).toEqual(["A", "D", "S", "M"]);
+  q<HTMLButtonElement>(".ed-save").click();
+  await vi.waitFor(() => expect(save).toHaveBeenCalled());
+  const map = decode(save.mock.calls[0]![0]);
+  expect(map.tiles.slice(0, 4).map((tile) => tile.environment)).toEqual([
+    Environment.ARTIFACT, Environment.ARTIFACT_DEFENSE, Environment.ARTIFACT_SIGHT, Environment.ARTIFACT_MOVEMENT,
+  ]);
+});
+
 it("saves the encoded map and reports how it went", async () => {
   const { q, save, tiles, pointer } = setup();
   pointer("pointerdown", tiles()[17]!);

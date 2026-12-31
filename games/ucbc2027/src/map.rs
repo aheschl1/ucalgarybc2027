@@ -3,6 +3,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use ucbc_engine::TeamId;
 
+use crate::artifacts::ArtifactKind;
 use crate::coord::Coord;
 use crate::grid::Grid;
 
@@ -69,7 +70,7 @@ pub struct Map {
     /// Each lab's top-left tile, indexed by team.
     labs: [Coord; 2],
     fossils: Vec<Coord>,
-    artifacts: Vec<Coord>,
+    artifacts: Vec<(Coord, ArtifactKind)>,
 }
 
 impl Map {
@@ -116,7 +117,7 @@ impl Map {
         &self.fossils
     }
 
-    pub fn artifacts(&self) -> &[Coord] {
+    pub fn artifacts(&self) -> &[(Coord, ArtifactKind)] {
         &self.artifacts
     }
 
@@ -161,9 +162,18 @@ impl TryFrom<proto::Map> for Map {
                 proto::Environment::Empty => {}
                 proto::Environment::Wall => env[c] = Environment::Wall,
                 proto::Environment::Lab => lab_tiles[c] = true,
-                proto::Environment::Artifact => {
+                proto::Environment::Artifact
+                | proto::Environment::ArtifactDefense
+                | proto::Environment::ArtifactSight
+                | proto::Environment::ArtifactMovement => {
                     env[c] = Environment::Artifact;
-                    artifacts.push(c);
+                    let kind = match environment {
+                        proto::Environment::ArtifactDefense => ArtifactKind::Defense,
+                        proto::Environment::ArtifactSight => ArtifactKind::Sight,
+                        proto::Environment::ArtifactMovement => ArtifactKind::Movement,
+                        _ => ArtifactKind::Attack,
+                    };
+                    artifacts.push((c, kind));
                 }
             }
             match item {
@@ -289,7 +299,13 @@ mod tests {
     fn artifacts_are_single_tile_blockers_and_cannot_hold_ground_fossils() {
         let mut file = draw(&["LLA.LL", "LL..LL", "..A..."]);
         let map = Map::decode(&file.encode_to_vec()).unwrap();
-        assert_eq!(map.artifacts(), [Coord::new(2, 0), Coord::new(2, 2)]);
+        assert_eq!(
+            map.artifacts(),
+            [
+                (Coord::new(2, 0), ArtifactKind::Attack),
+                (Coord::new(2, 2), ArtifactKind::Attack)
+            ]
+        );
         assert_eq!(map.env(Coord::new(2, 0)), Some(Environment::Artifact));
         assert!(!map.walkable(Coord::new(2, 0)));
         file.tiles[2].item = proto::Item::Fossil as i32;

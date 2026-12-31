@@ -11,7 +11,7 @@ use crate::movement;
 use crate::rules;
 use crate::state::Item;
 use crate::unit::{Dino, Unit};
-use crate::view::{Dropped, ItemView, Spawned, UnitView};
+use crate::view::{Dropped, ItemView, Spawned};
 
 fn invalid(message: &str) -> ActionError {
     ActionError::Invalid(message.into())
@@ -55,7 +55,7 @@ impl Ucbc2027 {
         movement::validate_move(
             dino.pos,
             to,
-            dino.stats().move_range,
+            self.dino_stats(bot).expect("checked above").move_range,
             self.state.map.width(),
             self.state.map.height(),
             |at| self.state.is_free(at),
@@ -171,7 +171,7 @@ impl Ucbc2027 {
         Ok(())
     }
 
-    pub(crate) fn merge(&mut self, bot: BotId, target: BotId) -> Result<UnitView, ActionError> {
+    pub(crate) fn merge(&mut self, bot: BotId, target: BotId) -> Result<BotId, ActionError> {
         self.check_merge(bot, target)?;
         let other = self.bots[target].as_dino().expect("checked above");
         let (at, level, health, held) = (other.pos, other.level, other.health, other.held);
@@ -191,7 +191,7 @@ impl Ucbc2027 {
         self.state.items[from] = left;
         self.state.items[at] = Some(Item::Dino(bot));
         self.turn.merges_or_splits += 1;
-        Ok(self.unit_view(bot))
+        Ok(bot)
     }
 
     pub(crate) fn check_split(&self, bot: BotId, target: SplitTarget) -> Result<(), ActionError> {
@@ -225,11 +225,7 @@ impl Ucbc2027 {
         Ok(())
     }
 
-    pub(crate) fn split(
-        &mut self,
-        bot: BotId,
-        target: SplitTarget,
-    ) -> Result<UnitView, ActionError> {
+    pub(crate) fn split(&mut self, bot: BotId, target: SplitTarget) -> Result<BotId, ActionError> {
         self.check_split(bot, target)?;
         let team = self.bots[bot].team();
         let dino = self.bots[bot].as_dino_mut().expect("checked above");
@@ -247,7 +243,7 @@ impl Ucbc2027 {
         let id = self.bots.spawn(team, Unit::Dino(new));
         self.state.items[at] = Some(Item::Dino(id));
         self.turn.merges_or_splits += 1;
-        Ok(self.unit_view(id))
+        Ok(id)
     }
 
     /// Why `bot` may not attack `target` now, if it may not. The attack action and
@@ -283,7 +279,12 @@ impl Ucbc2027 {
         let team = self.bots[bot].team();
         let attacker_level = self.bots[bot].as_dino().expect("checked above").level;
         let amount = match &*self.bots[target] {
-            Unit::Dino(other) => damage::damage(attacker_level, other.level),
+            Unit::Dino(other) => damage::damage_with_bonuses(
+                attacker_level,
+                other.level,
+                self.state.buffs(team).attack,
+                self.state.buffs(self.bots[target].team()).defense,
+            ),
             // Deliberately bypass all dino damage formulas, armor, and artifact buffs.
             Unit::Lab(_) => attacker_level,
         };

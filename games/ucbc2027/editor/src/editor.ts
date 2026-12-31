@@ -1,6 +1,6 @@
 import "./editor.css";
 
-import { type Brush, type LabTile, type Mirror, blank, decode, encode, labs, paint } from "./map.ts";
+import { ARTIFACT_LETTERS, type Brush, type LabTile, type Mirror, blank, decode, encode, labs, paint } from "./map.ts";
 import { Environment, Item } from "./map_pb.ts";
 
 export interface EditorOptions {
@@ -20,7 +20,10 @@ const NEW_SIZE = 16;
 const MAX_SIDE = 64;
 // A map has a lab for each of two teams.
 const TEAMS = 2;
-const BRUSHES: Brush[] = ["empty", "wall", "lab", "fossil", "artifact"];
+const BRUSHES: Brush[] = ["empty", "wall", "lab", "fossil", "artifact", "artifact-defense", "artifact-sight", "artifact-movement"];
+const BRUSH_LABELS: Partial<Record<Brush, string>> = {
+  artifact: "A attack", "artifact-defense": "D defense", "artifact-sight": "S sight", "artifact-movement": "M movement",
+}; // artifact is default which is the Attack buff
 const MIRRORS: [Mirror, string][] = [
   ["none", "No mirror"],
   ["left-right", "Mirror left-right"],
@@ -31,6 +34,9 @@ const ENVIRONMENT = {
   [Environment.WALL]: "wall",
   [Environment.LAB]: "lab",
   [Environment.ARTIFACT]: "artifact",
+  [Environment.ARTIFACT_DEFENSE]: "artifact",
+  [Environment.ARTIFACT_SIGHT]: "artifact",
+  [Environment.ARTIFACT_MOVEMENT]: "artifact",
 };
 
 function h<K extends keyof HTMLElementTagNameMap>(
@@ -68,7 +74,7 @@ export function createEditor(el: HTMLElement, options: EditorOptions): Editor {
   const newMap = h("button", "ed-button", "New");
   const brushes = h("div", "ed-brushes");
   for (const b of BRUSHES) {
-    const pick = h("button", `ed-button ed-brush ed-${b}`, b);
+    const pick = h("button", `ed-button ed-brush ed-${b}`, BRUSH_LABELS[b] ?? b);
     pick.type = "button";
     pick.dataset.brush = b;
     pick.setAttribute("aria-pressed", String(b === brush));
@@ -103,6 +109,7 @@ export function createEditor(el: HTMLElement, options: EditorOptions): Editor {
     const fossil = tile.item === Item.FOSSIL ? " ed-fossil" : "";
     const place = tile.environment === Environment.LAB ? labClass(lab) : "";
     tiles[i]!.className = `ed-tile ed-${ENVIRONMENT[tile.environment]}${place}${fossil}`;
+    tiles[i]!.dataset.artifact = ARTIFACT_LETTERS[tile.environment] ?? "";
   }
 
   /** Redraws every tile: painting one lab tile can change which lab, and team, the

@@ -1,8 +1,8 @@
 # Movement validation
 
 Base dinos have `MOVE_RANGE = 1` in `games/ucbc2027/src/rules.rs` and may
-perform **one move per turn**. This step does not grant longer movement, movement
-buffs, paid extra movement, or new terrain types.
+perform **one move per turn**. Each controlled M artifact adds 1 to movement
+range for all friendly dinos. Bonuses stack; they do not grant extra actions.
 
 ## Legal destinations and paths
 
@@ -23,7 +23,7 @@ even if the destination is free. Intermediate cells are validated but the move
 is resolved atomically: no other bot runs between its steps.
 
 Range-1 and other adjacent moves use a fast path with no search allocation.
-This preserves today's rules while preparing validation for future range buffs.
+This preserves base movement rules and validates longer moves from M artifacts.
 Artifacts/beacons are non-walkable terrain (see `artifacts.md`). Lava is not
 implemented; future hazards would also need their own path-effect resolution.
 

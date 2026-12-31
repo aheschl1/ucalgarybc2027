@@ -5,7 +5,14 @@ import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { Environment, Item, type Map, MapSchema, TileSchema } from "./map_pb.ts";
 
 /** What a click paints. A lab is a 2x2 stamp whose top-left is the clicked tile. */
-export type Brush = "empty" | "wall" | "lab" | "fossil" | "artifact";
+export type Brush = "empty" | "wall" | "lab" | "fossil" | "artifact" | "artifact-defense" | "artifact-sight" | "artifact-movement";
+
+export const ARTIFACT_LETTERS: Partial<Record<Environment, string>> = {
+  [Environment.ARTIFACT]: "A",
+  [Environment.ARTIFACT_DEFENSE]: "D",
+  [Environment.ARTIFACT_SIGHT]: "S",
+  [Environment.ARTIFACT_MOVEMENT]: "M",
+};
 
 /** Paint the mirrored tile too: across the vertical centre line, or the horizontal one. */
 export type Mirror = "none" | "left-right" | "top-bottom";
@@ -15,7 +22,10 @@ const PAINT: Record<Brush, [Environment, Item]> = {
   wall: [Environment.WALL, Item.NONE],
   lab: [Environment.LAB, Item.NONE],
   fossil: [Environment.EMPTY, Item.FOSSIL],
-  artifact: [Environment.ARTIFACT, Item.NONE],
+  artifact: [Environment.ARTIFACT, Item.NONE], // the default artifact is the Attack buff
+  "artifact-defense": [Environment.ARTIFACT_DEFENSE, Item.NONE],
+  "artifact-sight": [Environment.ARTIFACT_SIGHT, Item.NONE],
+  "artifact-movement": [Environment.ARTIFACT_MOVEMENT, Item.NONE],
 };
 
 /** A `width` by `height` map, every tile empty. */

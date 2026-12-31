@@ -14,7 +14,9 @@ mod state;
 mod unit;
 mod view;
 
+pub use artifacts::{ArtifactKind, Buffs};
 pub use coord::Coord;
 pub use game::{Action, Queries, Ucbc2027};
 pub use map::{Environment, proto};
+pub use unit::Stats;
 pub use view::{Dropped, ItemView, Snapshot, Spawned, TeamView, UnitEntry, UnitView};

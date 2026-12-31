@@ -77,7 +77,7 @@ export function Board() {
       <g className="u27-artifacts">
         {(s.artifacts ?? []).map((artifact) => (
           <g key={`${artifact.pos.x},${artifact.pos.y}`} transform={at(artifact.pos)}>
-            <ArtifactSprite owner={artifact.owner ?? null} />
+            <ArtifactSprite owner={artifact.owner ?? null} kind={artifact.kind} />
           </g>
         ))}
       </g>

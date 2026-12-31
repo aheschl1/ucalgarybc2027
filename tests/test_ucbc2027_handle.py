@@ -110,6 +110,44 @@ def test_artifact_queries_and_environment_use_the_generated_api() -> None:
     ]
 
 
+def test_artifact_buffs_effective_stats_and_kinds_use_typed_queries() -> None:
+    from ucbc.games.ucbc2027 import ArtifactKind, Buffs, Stats
+
+    calls: list[dict[str, Any]] = []
+
+    def bridge(name: str, payload: dict[str, Any]) -> dict[str, Any]:
+        assert name == "query"
+        calls.append(payload)
+        replies = {
+            "buffs": {"attack": 2, "defense": 1, "sight": 3, "movement": 2},
+            "stats": {
+                "attack": 5,
+                "defense": 4,
+                "vision": 7,
+                "move_range": 3,
+                "action_range": 1,
+                "attack_range": 1,
+            },
+            "artifact_kind": ["attack", "defense", "sight", "movement"][payload.get("x", 0)],
+        }
+        return {"ok": replies[payload["type"]]}
+
+    handle = Ucbc2027Handle(Identity(2, 0, "a", 0, "ucbc2027"), bridge)
+    bonuses = handle.buffs()
+    assert isinstance(bonuses, Buffs)
+    assert (bonuses.attack, bonuses.defense, bonuses.sight, bonuses.movement) == (2, 1, 3, 2)
+    stats = handle.stats()
+    assert isinstance(stats, Stats)
+    assert (stats.attack, stats.defense, stats.vision, stats.move_range) == (5, 4, 7, 3)
+    assert stats.attack_range == stats.action_range == 1
+    assert [handle.artifact_kind(x, 4) for x in range(4)] == list(ArtifactKind)
+    assert calls == [
+        {"type": "buffs"},
+        {"type": "stats"},
+        *({"type": "artifact_kind", "x": x, "y": 4} for x in range(4)),
+    ]
+
+
 def test_step_toward_raises_the_first_refusal_and_stays_on_the_board() -> None:
     handle, moves = dino_at(0, 3, {(0, 2), (1, 2)})
     with pytest.raises(ActionError, match=r"\(0, 2\)"):

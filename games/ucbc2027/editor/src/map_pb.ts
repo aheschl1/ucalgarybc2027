@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file map.proto.
  */
 export const file_map: GenFile = /*@__PURE__*/
-  fileDesc("CgltYXAucHJvdG8SCHVjYmMyMDI3IkMKA01hcBINCgV3aWR0aBgBIAEoDRIOCgZoZWlnaHQYAiABKA0SHQoFdGlsZXMYAyADKAsyDi51Y2JjMjAyNy5UaWxlIlAKBFRpbGUSKgoLZW52aXJvbm1lbnQYASABKA4yFS51Y2JjMjAyNy5FbnZpcm9ubWVudBIcCgRpdGVtGAIgASgOMg4udWNiYzIwMjcuSXRlbSppCgtFbnZpcm9ubWVudBIVChFFTlZJUk9OTUVOVF9FTVBUWRAAEhQKEEVOVklST05NRU5UX1dBTEwQARITCg9FTlZJUk9OTUVOVF9MQUIQAhIYChRFTlZJUk9OTUVOVF9BUlRJRkFDVBADKiYKBEl0ZW0SDQoJSVRFTV9OT05FEAASDwoLSVRFTV9GT1NTSUwQAWIGcHJvdG8z");
+  fileDesc("CgltYXAucHJvdG8SCHVjYmMyMDI3IkMKA01hcBINCgV3aWR0aBgBIAEoDRIOCgZoZWlnaHQYAiABKA0SHQoFdGlsZXMYAyADKAsyDi51Y2JjMjAyNy5UaWxlIlAKBFRpbGUSKgoLZW52aXJvbm1lbnQYASABKA4yFS51Y2JjMjAyNy5FbnZpcm9ubWVudBIcCgRpdGVtGAIgASgOMg4udWNiYzIwMjcuSXRlbSrOAQoLRW52aXJvbm1lbnQSFQoRRU5WSVJPTk1FTlRfRU1QVFkQABIUChBFTlZJUk9OTUVOVF9XQUxMEAESEwoPRU5WSVJPTk1FTlRfTEFCEAISGAoURU5WSVJPTk1FTlRfQVJUSUZBQ1QQAxIgChxFTlZJUk9OTUVOVF9BUlRJRkFDVF9ERUZFTlNFEAQSHgoaRU5WSVJPTk1FTlRfQVJUSUZBQ1RfU0lHSFQQBRIhCh1FTlZJUk9OTUVOVF9BUlRJRkFDVF9NT1ZFTUVOVBAGKiYKBEl0ZW0SDQoJSVRFTV9OT05FEAASDwoLSVRFTV9GT1NTSUwQAWIGcHJvdG8z");
 
 /**
  * 0, 0 is top left
@@ -91,11 +91,26 @@ export enum Environment {
   LAB = 2,
 
   /**
-   * A single-tile artifact/beacon, claimed by adjacent dinos. Cannot be entered.
+   * A single-tile attack artifact/beacon (+1 attack strength). Legacy artifacts become A.
    *
    * @generated from enum value: ENVIRONMENT_ARTIFACT = 3;
    */
   ARTIFACT = 3,
+
+  /**
+   * @generated from enum value: ENVIRONMENT_ARTIFACT_DEFENSE = 4;
+   */
+  ARTIFACT_DEFENSE = 4,
+
+  /**
+   * @generated from enum value: ENVIRONMENT_ARTIFACT_SIGHT = 5;
+   */
+  ARTIFACT_SIGHT = 5,
+
+  /**
+   * @generated from enum value: ENVIRONMENT_ARTIFACT_MOVEMENT = 6;
+   */
+  ARTIFACT_MOVEMENT = 6,
 }
 
 /**

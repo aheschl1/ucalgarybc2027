@@ -4,6 +4,8 @@
 from enum import Enum
 
 from ucbc.games.ucbc2027._api import (
+    ArtifactKind,
+    Buffs,
     Coord,
     Dropped,
     DroppedDeposited,
@@ -17,6 +19,7 @@ from ucbc.games.ucbc2027._api import (
     ItemViewDino,
     ItemViewFossil,
     Spawned,
+    Stats,
     Ucbc2027Api,
     UnitView,
     UnitViewDino,
@@ -26,6 +29,8 @@ from ucbc.handle import ActionError
 
 __all__ = [
     "HANDLE",
+    "ArtifactKind",
+    "Buffs",
     "Coord",
     "Direction",
     "Dropped",
@@ -40,6 +45,7 @@ __all__ = [
     "ItemViewDino",
     "ItemViewFossil",
     "Spawned",
+    "Stats",
     "Ucbc2027Handle",
     "UnitView",
     "UnitViewDino",

@@ -3,9 +3,38 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 from typing import Any, Self
 
 from ucbc.handle import Handle
+
+
+class ArtifactKind(str, Enum):
+    """The permanent effect of an artifact: A, D, S, or M."""
+
+    ATTACK = "attack"
+    DEFENSE = "defense"
+    SIGHT = "sight"
+    MOVEMENT = "movement"
+
+
+@dataclass(frozen=True)
+class Buffs:
+    """Team-wide additive bonuses from currently controlled artifacts. Dinos only."""
+
+    attack: int
+    defense: int
+    sight: int
+    movement: int
+
+    @classmethod
+    def _from(cls, d: dict[str, Any]) -> Self:
+        return cls(
+            attack=d["attack"],
+            defense=d["defense"],
+            sight=d["sight"],
+            movement=d["movement"],
+        )
 
 
 @dataclass(frozen=True)
@@ -121,6 +150,33 @@ class Spawned:
         return cls(
             bot_id=d["bot_id"],
             at=Coord._from(d["at"]),
+        )
+
+
+@dataclass(frozen=True)
+class Stats:
+    """A dino's effective combat stats and ranges, including currently owned artifacts."""
+
+    attack: int
+    defense: int
+    move_range: int
+    """How far one move may go."""
+    action_range: int
+    """How far away a grab or drop may reach."""
+    attack_range: int
+    """How far away an attack may reach."""
+    vision: int
+    """How far away a tile may be queried."""
+
+    @classmethod
+    def _from(cls, d: dict[str, Any]) -> Self:
+        return cls(
+            attack=d["attack"],
+            defense=d["defense"],
+            move_range=d["move_range"],
+            action_range=d["action_range"],
+            attack_range=d["attack_range"],
+            vision=d["vision"],
         )
 
 
@@ -253,6 +309,18 @@ class Ucbc2027Api(Handle):
         """Owner of a visible artifact/beacon tile, or null if never claimed."""
         reply: int | None = self._query({"type": "artifact_owner", "x": x, "y": y})
         return reply
+
+    def artifact_kind(self, x: int, y: int) -> ArtifactKind:
+        """Type of a visible artifact: attack, defense, sight, or movement."""
+        return ArtifactKind(self._query({"type": "artifact_kind", "x": x, "y": y}))
+
+    def buffs(self) -> Buffs:
+        """Additive artifact bonuses currently applying to all your team's dinos."""
+        return Buffs._from(self._query({"type": "buffs"}))
+
+    def stats(self) -> Stats:
+        """Your dino's effective stats/ranges, including artifacts. Labs cannot use this."""
+        return Stats._from(self._query({"type": "stats"}))
 
     def item(self, x: int, y: int) -> ItemView | None:
         reply = self._query({"type": "item", "x": x, "y": y})

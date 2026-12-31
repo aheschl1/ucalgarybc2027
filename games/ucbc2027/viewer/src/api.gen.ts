@@ -130,6 +130,10 @@ export interface Snapshot {
 }
 export interface ArtifactView {
   /**
+   * Legacy untyped artifacts are attack artifacts.
+   */
+  kind?: "attack" | "defense" | "sight" | "movement";
+  /**
    * None until the first dino claims this hill. Ownership persists when empty.
    */
   owner?: number | null;
@@ -148,6 +152,7 @@ export interface TeamView {
    */
   artifacts?: number;
   bones: number;
+  buffs?: Buffs;
   /**
    * Currently stored in the lab; decreases when fossils are withdrawn or stolen.
    */
@@ -156,6 +161,15 @@ export interface TeamView {
    * Bones plus the end-game value of currently controlled artifacts.
    */
   points?: number;
+}
+/**
+ * Team-wide additive bonuses from currently controlled artifacts. Dinos only.
+ */
+export interface Buffs {
+  attack: number;
+  defense: number;
+  movement: number;
+  sight: number;
 }
 /**
  * A tile: `x` grows to the right, `y` downward.

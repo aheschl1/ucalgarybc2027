@@ -5,7 +5,10 @@ import { describe, expect, it } from "vitest";
 import { blank, decode, encode, labs, paint } from "./map.ts";
 import { Environment, Item, type Map } from "./map_pb.ts";
 
-const SYMBOL = { [Environment.EMPTY]: ".", [Environment.WALL]: "#", [Environment.LAB]: "L", [Environment.ARTIFACT]: "A" };
+const SYMBOL = {
+  [Environment.EMPTY]: ".", [Environment.WALL]: "#", [Environment.LAB]: "L", [Environment.ARTIFACT]: "A",
+  [Environment.ARTIFACT_DEFENSE]: "D", [Environment.ARTIFACT_SIGHT]: "S", [Environment.ARTIFACT_MOVEMENT]: "M",
+};
 
 /** The map as rows: `.` empty, `#` wall, `L` lab, `f` fossil. */
 function rows(map: Map): string[] {
@@ -47,6 +50,14 @@ describe("paint", () => {
 });
 
 describe("encode and decode", () => {
+  it("round-trips all four artifact kinds with the same kind on mirrored tiles", () => {
+    const map = blank(5, 4);
+    for (const [y, brush] of (["artifact", "artifact-defense", "artifact-sight", "artifact-movement"] as const).entries()) {
+      paint(map, 1, y, brush, "left-right");
+    }
+    expect(rows(decode(encode(map)))).toEqual([".A.A.", ".D.D.", ".S.S.", ".M.M."]);
+  });
+
   it("round-trips mirrored artifacts as single-tile terrain, clearing ground items", () => {
     const map = blank(5, 3);
     paint(map, 1, 1, "fossil", "left-right");

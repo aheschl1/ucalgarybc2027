@@ -19,7 +19,7 @@ pub enum DamageAlgorithm {
 }
 
 /// combat stats, independent of a dino's health, inventory, or position.
-/// Artifact/weapon systems can supply bonuses here when they are implemented.
+/// Artifact control supplies additive bonuses without changing base dino levels.
 #[derive(Clone, Copy, Debug)]
 pub struct CombatStats {
     pub level: u32,
@@ -45,9 +45,25 @@ impl CombatStats {
 
 /// All live dino attacks go through this selection point.
 pub fn damage(attacker_level: u32, target_level: u32) -> u32 {
+    damage_with_bonuses(attacker_level, target_level, 0, 0)
+}
+
+/// The same live selection point with currently controlled team artifact bonuses.
+pub fn damage_with_bonuses(
+    attacker_level: u32,
+    target_level: u32,
+    attack_bonus: u32,
+    defense_bonus: u32,
+) -> u32 {
     rules::DAMAGE_ALGORITHM.calculate(
-        CombatStats::from_level(attacker_level),
-        CombatStats::from_level(target_level),
+        CombatStats {
+            attack_bonus,
+            ..CombatStats::from_level(attacker_level)
+        },
+        CombatStats {
+            defense_bonus,
+            ..CombatStats::from_level(target_level)
+        },
         rules::DEFENSE_SCALE,
     )
 }

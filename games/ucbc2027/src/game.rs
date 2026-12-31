@@ -8,11 +8,12 @@ use ucbc_engine::{
     QueryError, Request, SetSetup, TeamId,
 };
 
+use crate::artifacts::{ArtifactKind, Buffs};
 use crate::coord::Coord;
 use crate::economy;
 use crate::map::{Environment, Map};
 use crate::state::{Item, State};
-use crate::unit::{Lab, Unit};
+use crate::unit::{Lab, Stats, Unit};
 use crate::view::{Dropped, ItemView, Snapshot, Spawned, TeamView, UnitEntry, UnitView};
 
 #[derive(Deserialize, JsonSchema)]
@@ -30,6 +31,12 @@ pub enum Queries {
     Points(Request<(), u32>),
     /// Owner of a visible artifact/beacon tile, or null if never claimed.
     ArtifactOwner(Request<Coord, Option<u32>>),
+    /// Type of a visible artifact: attack, defense, sight, or movement.
+    ArtifactKind(Request<Coord, ArtifactKind>),
+    /// Additive artifact bonuses currently applying to all your team's dinos.
+    Buffs(Request<(), Buffs>),
+    /// Your dino's effective stats/ranges, including artifacts. Labs cannot use this.
+    Stats(Request<(), Stats>),
     Item(Request<Coord, Option<ItemView>>),
     Environment(Request<Coord, Environment>),
     /// Bot ID of the lab on a visible lab tile; use it with can_attack/attack.
@@ -102,6 +109,22 @@ pub(crate) struct Turn {
 }
 
 impl Ucbc2027 {
+    pub(crate) fn dino_stats(&self, bot: BotId) -> Option<Stats> {
+        let unit = &self.bots[bot];
+        let mut stats = unit.as_dino()?.stats();
+        let buffs = self.state.buffs(unit.team());
+        stats.attack = stats.attack.saturating_add(buffs.attack);
+        stats.defense = stats.defense.saturating_add(buffs.defense);
+        stats.vision = stats.vision.saturating_add(buffs.sight as usize);
+        stats.move_range = stats.move_range.saturating_add(buffs.movement as usize);
+        Some(stats)
+    }
+
+    fn vision(&self, bot: BotId) -> usize {
+        self.dino_stats(bot)
+            .map_or_else(|| self.bots[bot].vision(), |stats| stats.vision)
+    }
+
     /// Derive from live bots so every removal path immediately updates pricing,
     /// without keeping a separate counter in sync across deaths, merges, and splits.
     pub(crate) fn spawn_cost(&self, team: TeamId) -> u32 {
@@ -143,7 +166,7 @@ impl Ucbc2027 {
                 id: bot.0,
                 origin: lab.origin,
                 health: lab.health,
-                vision: unit.vision(),
+                vision: self.vision(bot),
             },
             Unit::Dino(dino) => UnitView::Dino {
                 id: bot.0,
@@ -151,7 +174,7 @@ impl Ucbc2027 {
                 level: dino.level,
                 health: dino.health,
                 held: dino.held.map(|item| self.item_view(item)),
-                vision: unit.vision(),
+                vision: self.vision(bot),
             },
         }
     }
@@ -248,7 +271,13 @@ impl Game for Ucbc2027 {
     fn handle_query(&self, bot: BotId, query: Queries) -> Result<Answer, QueryError> {
         let off_board = |at: Coord| QueryError::Rejected(format!("{at} is off the board"));
         let unseen = |at: Coord| QueryError::Rejected(format!("{at} is out of vision"));
-        let sees = |at: Coord| self.bots[bot].sees(at);
+        let sees = |at: Coord| {
+            if self.bots[bot].as_dino().is_some() {
+                self.bots[bot].distance_from(at) <= self.vision(bot)
+            } else {
+                self.bots[bot].sees(at)
+            }
+        };
         match query {
             Queries::Me(q) => Ok(q.reply(self.unit_view(bot))),
             Queries::Bones(q) => Ok(q.reply(self.state.team(self.bots[bot].team()).bones)),
@@ -258,6 +287,30 @@ impl Game for Ucbc2027 {
             }
             Queries::Artifacts(q) => Ok(q.reply(self.state.artifact_count(self.bots[bot].team()))),
             Queries::Points(q) => Ok(q.reply(self.state.points(self.bots[bot].team()))),
+            Queries::Buffs(q) => Ok(q.reply(self.state.buffs(self.bots[bot].team()))),
+            Queries::Stats(q) => Ok(q.reply(
+                self.dino_stats(bot)
+                    .ok_or_else(|| QueryError::Rejected("only a dino has combat stats".into()))?,
+            )),
+            Queries::ArtifactKind(q) => {
+                let env = self.state.map.env(*q).ok_or_else(|| off_board(*q))?;
+                if !sees(*q) {
+                    return Err(unseen(*q));
+                }
+                if env != Environment::Artifact {
+                    return Err(QueryError::Rejected(format!(
+                        "{} is not an artifact tile",
+                        *q
+                    )));
+                }
+                let artifact = self
+                    .state
+                    .artifacts
+                    .iter()
+                    .find(|artifact| artifact.pos == *q)
+                    .expect("every artifact tile has ownership state");
+                Ok(q.reply(artifact.kind))
+            }
             Queries::ArtifactOwner(q) => {
                 let env = self.state.map.env(*q).ok_or_else(|| off_board(*q))?;
                 if !sees(*q) {
@@ -337,8 +390,17 @@ impl Game for Ucbc2027 {
             Action::Move(a) => a.reply(self.move_to(bot, *a)?),
             Action::Grab(a) => a.reply(self.grab(bot, *a)?),
             Action::Drop(a) => a.reply(self.drop(bot, *a)?),
-            Action::Merge(a) => a.reply(self.merge(bot, BotId(a.bot_id))?),
-            Action::Split(a) => a.reply(self.split(bot, *a)?),
+            Action::Merge(a) => {
+                let id = self.merge(bot, BotId(a.bot_id))?;
+                self.update_artifacts();
+                // The reply must include sight gained or lost by this merge.
+                return Ok(a.reply(self.unit_view(id)));
+            }
+            Action::Split(a) => {
+                let id = self.split(bot, *a)?;
+                self.update_artifacts();
+                return Ok(a.reply(self.unit_view(id)));
+            }
             Action::Attack(a) => a.reply(self.attack(bot, BotId(a.bot_id))?),
         };
         self.update_artifacts();
@@ -442,6 +504,7 @@ impl Game for Ucbc2027 {
                     fossils: t.fossil_count(),
                     artifacts: state.artifact_count(TeamId(team as u32)),
                     points: state.points(TeamId(team as u32)),
+                    buffs: state.buffs(TeamId(team as u32)),
                 })
                 .collect(),
         }

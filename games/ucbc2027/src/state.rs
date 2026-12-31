@@ -1,5 +1,6 @@
 use ucbc_engine::{BotId, TeamId};
 
+use crate::artifacts::Buffs;
 use crate::coord::Coord;
 use crate::grid::Grid;
 use crate::map::Map;
@@ -82,7 +83,11 @@ impl State {
         let artifacts = map
             .artifacts()
             .iter()
-            .map(|&pos| ArtifactView { pos, owner: None })
+            .map(|&(pos, kind)| ArtifactView {
+                pos,
+                owner: None,
+                kind,
+            })
             .collect();
         Self {
             tick: 0,
@@ -120,6 +125,17 @@ impl State {
             self.artifact_count(team)
                 .saturating_mul(rules::POINTS_PER_ARTIFACT),
         )
+    }
+
+    /// Derived from ownership, never copied onto dinos or accumulated over time.
+    pub fn buffs(&self, team: TeamId) -> Buffs {
+        let mut buffs = Buffs::default();
+        for artifact in &self.artifacts {
+            if artifact.owner == Some(team.0) {
+                buffs.add(artifact.kind);
+            }
+        }
+        buffs
     }
 
     pub fn team(&self, team: TeamId) -> &TeamState {

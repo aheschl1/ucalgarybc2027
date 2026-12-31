@@ -4,6 +4,7 @@
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use crate::artifacts::{ArtifactKind, Buffs};
 use crate::coord::Coord;
 use crate::map::Environment;
 
@@ -71,11 +72,16 @@ pub struct TeamView {
     /// Bones plus the end-game value of currently controlled artifacts.
     #[serde(default)]
     pub points: u32,
+    #[serde(default)]
+    pub buffs: Buffs,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ArtifactView {
     pub pos: Coord,
+    /// Legacy untyped artifacts are attack artifacts.
+    #[serde(default)]
+    pub kind: ArtifactKind,
     /// None until the first dino claims this hill. Ownership persists when empty.
     pub owner: Option<u32>,
 }

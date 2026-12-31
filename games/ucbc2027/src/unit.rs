@@ -2,6 +2,8 @@ use crate::coord::Coord;
 use crate::map::lab_footprint;
 use crate::rules;
 use crate::state::Item;
+use schemars::JsonSchema;
+use serde::Serialize;
 
 /// What the game keeps for each bot.
 pub enum Unit {
@@ -103,6 +105,8 @@ impl Dino {
 
     pub fn stats(&self) -> Stats {
         Stats {
+            attack: self.level,
+            defense: self.level,
             move_range: rules::MOVE_RANGE,
             action_range: rules::ACTION_RANGE,
             attack_range: rules::ATTACK_RANGE,
@@ -111,8 +115,11 @@ impl Dino {
     }
 }
 
-/// What a dino can reach.
+/// A dino's effective combat stats and ranges, including currently owned artifacts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Stats {
+    pub attack: u32,
+    pub defense: u32,
     /// How far one move may go.
     pub move_range: usize,
     /// How far away a grab or drop may reach.

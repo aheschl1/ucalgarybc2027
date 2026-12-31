@@ -310,6 +310,14 @@ fn destroying_a_lab_saturates_health_and_latches_an_immediate_win() {
         "no income or extra ticks after the lethal hit"
     );
     // Runtime cleanup after the winning action cannot overturn the result.
+    assert_eq!(
+        query(g.as_ref(), dino, json!({"type": "can_heal"})),
+        json!(false)
+    );
+    assert!(matches!(
+        g.apply_action(dino, &json!({"type": "heal"})),
+        Err(ActionError::SetOver)
+    ));
     g.bot_failed(
         dino,
         &BotFailure::exception("test", "failure after winning"),

@@ -6,6 +6,7 @@ use ucbc_engine::{ActionError, BotId, Outcome, TeamId};
 use crate::coord::Coord;
 use crate::damage;
 use crate::game::{SplitTarget, Ucbc2027};
+use crate::healing::{self, HealQuote};
 use crate::map::Environment;
 use crate::movement;
 use crate::rules;
@@ -18,6 +19,45 @@ fn invalid(message: &str) -> ActionError {
 }
 
 impl Ucbc2027 {
+    pub(crate) fn check_heal(
+        &self,
+        bot: BotId,
+        amount: Option<u32>,
+    ) -> Result<HealQuote, ActionError> {
+        let unit = &self.bots[bot];
+        let dino = unit
+            .as_dino()
+            .ok_or_else(|| invalid("only a dino can heal itself"))?;
+        if self.turn.acted || self.turn.healed {
+            return Err(invalid("healing requires an unused full turn"));
+        }
+        let amount = amount.unwrap_or(1);
+        if amount == 0 {
+            return Err(invalid("healing amount must be at least 1"));
+        }
+        if dino.health >= rules::DINO_MAX_HEALTH {
+            return Err(invalid("already at maximum health"));
+        }
+        healing::quote(
+            dino.health,
+            rules::DINO_MAX_HEALTH,
+            amount,
+            self.state.team(unit.team()).bones,
+            rules::HEAL_COST,
+            rules::HEAL_PER_COST,
+        )
+        .ok_or_else(|| invalid("not enough bones for healing"))
+    }
+
+    pub(crate) fn heal(&mut self, bot: BotId, amount: Option<u32>) -> Result<u32, ActionError> {
+        let quote = self.check_heal(bot, amount)?;
+        let team = self.bots[bot].team();
+        self.bots[bot].as_dino_mut().expect("checked above").health += quote.health;
+        self.state.team_mut(team).bones -= quote.cost;
+        self.turn.healed = true;
+        Ok(quote.health)
+    }
+
     pub(crate) fn spawn(&mut self, bot: BotId, at: Coord) -> Result<Spawned, ActionError> {
         let team = self.bots[bot].team();
         let lab = self.bots[bot]

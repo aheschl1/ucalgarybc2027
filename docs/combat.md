@@ -10,7 +10,7 @@ That entry point connects to the formula selected by
 pub const DAMAGE_ALGORITHM: DamageAlgorithm = DamageAlgorithm::RevisedMultiplicative;
 ```
 
-This is the active live model. To restore the old quadratic rule, change that line to:
+This is the active live model. To restore the old rule, change that line to:
 
 ```rust
 pub const DAMAGE_ALGORITHM: DamageAlgorithm = DamageAlgorithm::Old;
@@ -18,8 +18,7 @@ pub const DAMAGE_ALGORITHM: DamageAlgorithm = DamageAlgorithm::Old;
 
 Available variants: `Old`, `StandardRpg`, `Subtractive`, `Multiplicative`,
 `Multiplicative2`, and `RevisedMultiplicative`. Rebuild the engine after changing
-the selection (`make build`). The default is Revised multiplicative defense; selecting a formula on the
-website does **not** change the game. That is for testing only.
+the selection (`make build`). The default is Revised multiplicative defense; selecting a formula on the website does **not** change the game. That is for testing only.
 
 `rules::damage` remains an alias for the same selected entry point
 tests/tools. `damage::old_damage` always evaluates Old, regardless of selection.
@@ -41,7 +40,7 @@ max(1, floor((base attack + attack bonus) * K
 - The stat mapping lives separately from the formulas so future weapon/artifact
   systems can supply effective stats without rewriting the math.
 - `DEFENSE_SCALE` in `rules.rs` sets K, initially **10**. Its `NonZeroU32` type
-  prevents zero scaling. This is a tunable starting value, not a claim of balance.
+  prevents zero scaling. This is a tunable starting value.
 - Defense is independent of the level gap. More attack cannot reduce damage;
   more armor cannot increase it. Larger K reduces armor's effect.
 - Damage is floored, with a minimum of 1. Unlike Old, equal-level hits are not

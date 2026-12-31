@@ -143,6 +143,11 @@ export default function Rules() {
             <li>merge or split once,</li>
             <li>and, if it's a lab, spawn once.</li>
           </ul>
+          <p>
+            Alternatively, a dino can spend its entire turn healing itself. It cannot move, attack,
+            merge, split, grab, or drop in the same turn, either before or after healing. Queries
+            and <code>noop()</code> do not spend or reset this allowance.
+          </p>
           <p className="dim">Extra actions are refused, but your code keeps running.</p>
         </Section>
 
@@ -303,8 +308,16 @@ export default function Rules() {
             </tbody>
           </table>
           <p>
-            A dino at 0 health dies at once. Anything damaged can be healed for bones, about 1 bone
-            per health.
+            A dino at 0 health dies at once. A living dino can heal only itself, using its entire
+            turn, at 1 bone per 1 HP. <code>heal()</code> requests 1 HP by default; use
+            <code>heal(amount)</code> to request more. Healing is limited by missing HP and the team’s
+            available bones, and returns the actual HP restored. The current dino HP cap is 50,
+            independent of level; new dinos still start with 10 HP. Labs cannot heal.
+          </p>
+          <p>
+            <code>can_heal(amount)</code> checks without spending anything. Cost and HP per charge
+            are configurable in the engine rules; <code>heal_cost()</code> and
+            <code>heal_per_cost()</code> report the current settings.
           </p>
           <Rule title="Labs have 100 health. Lose yours and you lose the game." />
           <p>
@@ -329,6 +342,11 @@ export default function Rules() {
           <p>
             Your own level and health, and your team's bones, fossils and artifacts, are always
             known. The enemy's totals and bot counts never are.
+          </p>
+          <p>
+            Use <code>health()</code> or <code>me().health</code> for your current HP and
+            <code>max_health()</code> for your HP cap. <code>health_of(bot_id)</code> works only for
+            visible friendly dinos; enemy HP is not exposed to bots.
           </p>
         </Section>
 

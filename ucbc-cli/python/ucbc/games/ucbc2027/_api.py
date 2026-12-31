@@ -281,6 +281,31 @@ class Ucbc2027Api(Handle):
     def me(self) -> UnitView:
         return _from_UnitView(self._query({"type": "me"}))
 
+    def health(self) -> int:
+        """Your current HP. Enemy health is not exposed by this query."""
+        reply: int = self._query({"type": "health"})
+        return reply
+
+    def max_health(self) -> int:
+        """Your HP cap (50 for dinos, 100 for labs with the default rules)."""
+        reply: int = self._query({"type": "max_health"})
+        return reply
+
+    def heal_cost(self) -> int:
+        """Bones per healing charge; tune HEAL_COST in the rules."""
+        reply: int = self._query({"type": "heal_cost"})
+        return reply
+
+    def heal_per_cost(self) -> int:
+        """HP per healing charge; tune HEAL_PER_COST in the rules."""
+        reply: int = self._query({"type": "heal_per_cost"})
+        return reply
+
+    def health_of(self, bot_id: int) -> int:
+        """Current HP of a visible friendly dino. Enemy dinos and labs are rejected."""
+        reply: int = self._query({"type": "health_of", "bot_id": bot_id})
+        return reply
+
     def bones(self) -> int:
         reply: int = self._query({"type": "bones"})
         return reply
@@ -359,6 +384,11 @@ class Ucbc2027Api(Handle):
         reply: bool = self._query({"type": "can_attack", "bot_id": bot_id})
         return reply
 
+    def can_heal(self, amount: int | None = None) -> bool:
+        """Whether self-healing can restore HP now, without spending anything."""
+        reply: bool = self._query({"type": "can_heal", "amount": None if amount is None else amount})
+        return reply
+
     def noop(self) -> None:
         self._act({"type": "noop"})
 
@@ -385,3 +415,8 @@ class Ucbc2027Api(Handle):
     def attack(self, bot_id: int) -> None:
         """Attack an enemy dino or lab. Labs take damage equal to attacker level, ignoring buffs."""
         self._act({"type": "attack", "bot_id": bot_id})
+
+    def heal(self, amount: int | None = None) -> int:
+        """Heal yourself (default 1 HP), using your entire turn. Returns actual HP restored."""
+        reply: int = self._act({"type": "heal", "amount": None if amount is None else amount})
+        return reply

@@ -1,8 +1,7 @@
 # Spawn-cost scaling
 
 Spawn price depends on the **sum of levels of all living friendly dinos**,
-excluding labs. It is neither lifetime production nor the number of dinos.
-One level-10 dino and ten level-1 dinos therefore produce the same next-spawn price.
+excluding labs. One level-10 dino and ten level-1 dinos therefore produce the same next-spawn price.
 
 | Current combined dino level | Next spawn cost in bones |
 | --- | --- |
@@ -14,8 +13,7 @@ One level-10 dino and ten level-1 dinos therefore produce the same next-spawn pr
 ...
 
 The first increase applies when the living army reaches a combined level of 10.
-Every additional block of 2 levels adds another flat 5 bones. This is not percentage
-growth. Prices are calculated immediately **before** the spawn. A successful spawn
+Every additional block of 2 levels adds another flat 5 bones. Prices are calculated **before** the spawn. A successful spawn
 adds its actual level to the living army; current lab spawns create level-1 dinos.
 
 ## Configuration
@@ -34,8 +32,7 @@ the spawn action. `Ucbc2027::spawn_cost` derives the army total directly from th
 live bot registry.
 
 Spawning increases the total; deaths and bot failures reduce it. Merging and
-splitting conserve total level, so they leave pricing unchanged. Movement, health
-loss without death, fossil deposits, and rejected actions do not change it.
+splitting conserve total level, so they leave pricing unchanged.
 
 Each team's price is independent. A new set starts with no dinos and the base
 spawn price. The existing once-per-turn lab spawn limit remains.
@@ -58,6 +55,3 @@ if handle.bones() >= handle.spawn_cost():
 This adds a `spawn_cost` query; existing `spawn(x, y)` calls still work, but the
 engine now checks and deducts the current price rather than always charging 10.
 The new query is available after regenerating/rebuilding the SDK and engine.
-
-No changes to fossil storage/income, lab damage, movement, or the selected damage
-algorithm are included in this step.

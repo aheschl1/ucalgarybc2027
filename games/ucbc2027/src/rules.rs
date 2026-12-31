@@ -16,6 +16,10 @@ pub const START_BONES: u32 = 50;
 pub const LAB_HEALTH: u32 = 100;
 pub const DINO_HEALTH: u32 = 10;
 pub const DINO_MAX_HEALTH: u32 = 50;
+/// Bones charged per healing unit. Both healing settings must be positive.
+pub const HEAL_COST: NonZeroU32 = NonZeroU32::new(1).unwrap();
+/// HP restored per healing unit; a partially used unit is rounded up when billed.
+pub const HEAL_PER_COST: NonZeroU32 = NonZeroU32::new(1).unwrap();
 pub const MERGES_OR_SPLITS_PER_TURN: u32 = 1;
 pub const ATTACKS_PER_TURN: u32 = 1;
 pub const ATTACK_COST: u32 = 5;

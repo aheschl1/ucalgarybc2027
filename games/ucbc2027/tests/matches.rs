@@ -84,6 +84,52 @@ impl<const FAIL: bool> Bot for Spawner<FAIL> {
 struct Failing;
 
 #[derive(Default)]
+struct Healer;
+
+impl Bot for Healer {
+    fn step(&mut self, ctx: &mut StepCtx<'_>) -> StepResult {
+        let unit = me(ctx);
+        if unit["type"] == "lab" {
+            if ctx.tick == 0 {
+                let (x, y) = beside(&unit);
+                ctx.act(&json!({"type": "spawn", "x": x, "y": y})).unwrap();
+            }
+        } else {
+            assert_eq!(
+                ctx.query(&json!({"type": "health"})).unwrap(),
+                unit["health"]
+            );
+            assert_eq!(
+                ctx.query(&json!({"type": "max_health"})).unwrap(),
+                json!(50)
+            );
+            if ctx.tick == 1 || ctx.tick == 2 {
+                let amount = if ctx.tick == 1 { None } else { Some(1000) };
+                assert_eq!(
+                    ctx.query(&json!({"type": "can_heal", "amount": amount}))
+                        .unwrap(),
+                    json!(true)
+                );
+                let healed = ctx.act(&json!({"type": "heal", "amount": amount})).unwrap();
+                assert_eq!(healed, if ctx.tick == 1 { json!(1) } else { json!(39) });
+                let x = unit["pos"]["x"].as_u64().unwrap();
+                let y = unit["pos"]["y"].as_u64().unwrap();
+                assert_eq!(
+                    ctx.query(&json!({"type": "can_move", "x": x, "y": y - 1}))
+                        .unwrap(),
+                    json!(false)
+                );
+                assert!(
+                    ctx.act(&json!({"type": "move", "x": x, "y": y - 1}))
+                        .is_err()
+                );
+            }
+        }
+        StepResult::ok()
+    }
+}
+
+#[derive(Default)]
 struct LabCrashesAfterSpawn;
 
 impl Bot for LabCrashesAfterSpawn {
@@ -359,6 +405,30 @@ fn a_failed_dino_leaves_the_board() {
     // Team 0's lab spawned on the freed tile at tick 2; the bots assert the rest.
     assert_eq!(dinos(&set.ticks[2].state_after).len(), 2);
     assert!(set.ticks[2].steps.iter().all(|s| s.failure.is_none()));
+}
+
+#[test]
+fn healing_records_replay_actions_health_and_cost_and_resets_next_turn() {
+    let replay = run(vec![team::<Healer>("a"), team::<Noop>("b")], 1).unwrap();
+    let set = &replay.sets[0];
+    assert_eq!(dinos(&set.ticks[1].state_after)[0]["health"], json!(11));
+    assert_eq!(dinos(&set.ticks[2].state_after)[0]["health"], json!(50));
+    assert_eq!(set.ticks[1].state_after["teams"][0]["bones"], json!(41));
+    assert_eq!(set.ticks[2].state_after["teams"][0]["bones"], json!(3));
+    let heals = set
+        .ticks
+        .iter()
+        .flat_map(|tick| &tick.steps)
+        .flat_map(|step| &step.actions)
+        .filter(|action| action["type"] == "heal")
+        .count();
+    assert_eq!(heals, 2);
+    assert!(
+        set.ticks
+            .iter()
+            .flat_map(|tick| &tick.steps)
+            .all(|step| step.failure.is_none())
+    );
 }
 
 #[test]

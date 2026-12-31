@@ -20,6 +20,16 @@ use crate::view::{Dropped, ItemView, Snapshot, Spawned, TeamView, UnitEntry, Uni
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Queries {
     Me(Request<(), UnitView>),
+    /// Your current HP. Enemy health is not exposed by this query.
+    Health(Request<(), u32>),
+    /// Your HP cap (50 for dinos, 100 for labs with the default rules).
+    MaxHealth(Request<(), u32>),
+    /// Bones per healing charge; tune HEAL_COST in the rules.
+    HealCost(Request<(), u32>),
+    /// HP per healing charge; tune HEAL_PER_COST in the rules.
+    HealPerCost(Request<(), u32>),
+    /// Current HP of a visible friendly dino. Enemy dinos and labs are rejected.
+    HealthOf(Request<Target, u32>),
     Bones(Request<(), u32>),
     /// Next spawn price based on your living dinos' combined level, excluding labs.
     SpawnCost(Request<(), u32>),
@@ -48,6 +58,8 @@ pub enum Queries {
     CanMerge(Request<Target, bool>),
     CanSplit(Request<SplitTarget, bool>),
     CanAttack(Request<Target, bool>),
+    /// Whether self-healing can restore HP now, without spending anything.
+    CanHeal(Request<Heal, bool>),
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -64,6 +76,14 @@ pub enum Action {
     Split(Request<SplitTarget, UnitView>),
     /// Attack an enemy dino or lab. Labs take damage equal to attacker level, ignoring buffs.
     Attack(Request<Target, ()>),
+    /// Heal yourself (default 1 HP), using your entire turn. Returns actual HP restored.
+    Heal(Request<Heal, u32>),
+}
+
+#[derive(Clone, Copy, Deserialize, JsonSchema)]
+pub struct Heal {
+    /// HP requested, not number of charges. Omit or pass null for 1 HP.
+    pub amount: Option<u32>,
 }
 
 /// Another bot, by the id from `item` for dinos or `lab_id` for labs.
@@ -101,6 +121,10 @@ pub struct Ucbc2027 {
 /// What the stepping bot has used of its turn. It belongs to the step, not the bot.
 #[derive(Default)]
 pub(crate) struct Turn {
+    /// Any successful non-noop action, including free inventory actions.
+    pub acted: bool,
+    /// Healing locks every other non-noop action until the next step.
+    pub healed: bool,
     pub spawned: bool,
     pub moved: bool,
     /// Merges and splits together.
@@ -280,6 +304,34 @@ impl Game for Ucbc2027 {
         };
         match query {
             Queries::Me(q) => Ok(q.reply(self.unit_view(bot))),
+            Queries::Health(q) => Ok(q.reply(match &*self.bots[bot] {
+                Unit::Dino(dino) => dino.health,
+                Unit::Lab(lab) => lab.health,
+            })),
+            Queries::HealCost(q) => Ok(q.reply(crate::rules::HEAL_COST.get())),
+            Queries::HealPerCost(q) => Ok(q.reply(crate::rules::HEAL_PER_COST.get())),
+            Queries::MaxHealth(q) => Ok(q.reply(if self.bots[bot].as_dino().is_some() {
+                crate::rules::DINO_MAX_HEALTH
+            } else {
+                crate::rules::LAB_HEALTH
+            })),
+            Queries::HealthOf(q) => {
+                let target = self.bots.get(BotId(q.bot_id)).ok_or_else(|| {
+                    QueryError::Rejected("no visible friendly dino with that id".into())
+                })?;
+                if target.team() != self.bots[bot].team() {
+                    return Err(QueryError::Rejected(
+                        "no visible friendly dino with that id".into(),
+                    ));
+                }
+                let dino = target
+                    .as_dino()
+                    .filter(|dino| sees(dino.pos))
+                    .ok_or_else(|| {
+                        QueryError::Rejected("no visible friendly dino with that id".into())
+                    })?;
+                Ok(q.reply(dino.health))
+            }
             Queries::Bones(q) => Ok(q.reply(self.state.team(self.bots[bot].team()).bones)),
             Queries::SpawnCost(q) => Ok(q.reply(self.spawn_cost(self.bots[bot].team()))),
             Queries::Fossils(q) => {
@@ -365,24 +417,35 @@ impl Game for Ucbc2027 {
             }
             Queries::Width(q) => Ok(q.reply(self.state.map.width())),
             Queries::Height(q) => Ok(q.reply(self.state.map.height())),
-            Queries::CanMove(q) => {
-                Ok(q.reply(self.outcome.is_none() && self.check_move(bot, *q).is_ok()))
+            Queries::CanMove(q) => Ok(q.reply(
+                self.outcome.is_none() && !self.turn.healed && self.check_move(bot, *q).is_ok(),
+            )),
+            Queries::CanMerge(q) => Ok(q.reply(
+                self.outcome.is_none()
+                    && !self.turn.healed
+                    && self.check_merge(bot, BotId(q.bot_id)).is_ok(),
+            )),
+            Queries::CanSplit(q) => Ok(q.reply(
+                self.outcome.is_none() && !self.turn.healed && self.check_split(bot, *q).is_ok(),
+            )),
+            Queries::CanAttack(q) => Ok(q.reply(
+                self.outcome.is_none()
+                    && !self.turn.healed
+                    && self.check_attack(bot, BotId(q.bot_id)).is_ok(),
+            )),
+            Queries::CanHeal(q) => {
+                Ok(q.reply(self.outcome.is_none() && self.check_heal(bot, q.amount).is_ok()))
             }
-            Queries::CanMerge(q) => Ok(
-                q.reply(self.outcome.is_none() && self.check_merge(bot, BotId(q.bot_id)).is_ok())
-            ),
-            Queries::CanSplit(q) => {
-                Ok(q.reply(self.outcome.is_none() && self.check_split(bot, *q).is_ok()))
-            }
-            Queries::CanAttack(q) => Ok(
-                q.reply(self.outcome.is_none() && self.check_attack(bot, BotId(q.bot_id)).is_ok())
-            ),
         }
     }
 
     fn apply_action(&mut self, bot: BotId, action: Action) -> Result<Answer, ActionError> {
         if self.outcome.is_some() {
             return Err(ActionError::SetOver);
+        }
+        let noop = matches!(&action, Action::Noop(_));
+        if self.turn.healed && !noop {
+            return Err(ActionError::Invalid("healing used the entire turn".into()));
         }
         let answer = match action {
             Action::Noop(a) => a.reply(()),
@@ -392,17 +455,21 @@ impl Game for Ucbc2027 {
             Action::Drop(a) => a.reply(self.drop(bot, *a)?),
             Action::Merge(a) => {
                 let id = self.merge(bot, BotId(a.bot_id))?;
+                self.turn.acted = true;
                 self.update_artifacts();
                 // The reply must include sight gained or lost by this merge.
                 return Ok(a.reply(self.unit_view(id)));
             }
             Action::Split(a) => {
                 let id = self.split(bot, *a)?;
+                self.turn.acted = true;
                 self.update_artifacts();
                 return Ok(a.reply(self.unit_view(id)));
             }
             Action::Attack(a) => a.reply(self.attack(bot, BotId(a.bot_id))?),
+            Action::Heal(a) => a.reply(self.heal(bot, a.amount)?),
         };
+        self.turn.acted |= !noop;
         self.update_artifacts();
         Ok(answer)
     }

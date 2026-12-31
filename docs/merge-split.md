@@ -31,8 +31,7 @@ level-4 dino with 40 health can become:
 
 With an explicit allocation, each dino must have at least **1 level and 1 health**. Health allocations are
 integers, need not be proportional to level, and must sum to the parent's current
-health. A dino with only 1 health cannot split, with or without an explicit allocation. Invalid
-requests leave the board, health, inventory, and action budget unchanged.
+health. A dino with only 1 health cannot split, with or without an explicit allocation. 
 
 The original keeps its carried item; the new dino is empty-handed. Splitting still
 shares the once-per-turn merge/split budget, does not consume movement, and puts

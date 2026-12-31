@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 from ucbc.games.ucbc2027 import Coord, Direction, Ucbc2027Handle, UnitViewDino
-from ucbc.handle import ActionError, Identity
+from ucbc.handle import ActionError, Identity, QueryError
 
 
 def dino_at(x: int, y: int, blocked: set[tuple[int, int]]) -> tuple[Ucbc2027Handle, list[Coord]]:
@@ -145,6 +145,65 @@ def test_artifact_buffs_effective_stats_and_kinds_use_typed_queries() -> None:
         {"type": "buffs"},
         {"type": "stats"},
         *({"type": "artifact_kind", "x": x, "y": 4} for x in range(4)),
+    ]
+
+
+def test_healing_defaults_amounts_and_friendly_only_health_query_shapes() -> None:
+    calls: list[tuple[str, dict[str, Any]]] = []
+    hp, bones = 12, 4
+
+    def bridge(name: str, payload: dict[str, Any]) -> dict[str, Any]:
+        nonlocal hp, bones
+        calls.append((name, payload))
+        kind = payload["type"]
+        if kind == "health_of":
+            assert name == "query"
+            if payload["bot_id"] == 99:
+                return {
+                    "err": {"kind": "query", "message": "no visible friendly dino with that id"}
+                }
+            return {"ok": 8}
+        if kind == "heal":
+            assert name == "act"
+            amount = min(payload["amount"] or 1, 50 - hp, bones)
+            hp += amount
+            bones -= amount
+            return {"ok": amount}
+        assert name == "query"
+        return {
+            "ok": {
+                "health": hp,
+                "max_health": 50,
+                "heal_cost": 1,
+                "heal_per_cost": 1,
+                "can_heal": True,
+            }[kind]
+        }
+
+    handle = Ucbc2027Handle(Identity(2, 0, "a", 0, "ucbc2027"), bridge)
+    assert handle.health() == 12
+    assert handle.max_health() == 50
+    assert handle.heal_cost() == handle.heal_per_cost() == 1
+    assert handle.health_of(4) == 8
+    with pytest.raises(QueryError, match="visible friendly"):
+        handle.health_of(99)
+    assert handle.can_heal()
+    assert handle.heal() == 1
+    assert handle.can_heal(7)
+    assert handle.heal(7) == 3
+    assert handle.health() == 16
+    assert calls == [
+        ("query", {"type": "health"}),
+        ("query", {"type": "max_health"}),
+        ("query", {"type": "heal_cost"}),
+        ("query", {"type": "heal_per_cost"}),
+        ("query", {"type": "health_of", "bot_id": 4}),
+        ("query", {"type": "health_of", "bot_id": 99}),
+        ("query", {"type": "can_heal", "amount": None}),
+        ("act", {"type": "heal", "amount": None}),
+        ("query", {"type": "can_heal", "amount": 7}),
+        ("act", {"type": "heal", "amount": 7}),
+        ("query", {"type": "health"}),
     ]
 
 

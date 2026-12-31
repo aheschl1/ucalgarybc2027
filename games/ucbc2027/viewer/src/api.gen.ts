@@ -96,6 +96,13 @@ export type Action =
   | {
       bot_id: number;
       type: "attack";
+    }
+  | {
+      /**
+       * HP requested, not number of charges. Omit or pass null for 1 HP.
+       */
+      amount?: number | null;
+      type: "heal";
     };
 
 export interface Ucbc2027Api {

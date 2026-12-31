@@ -35,7 +35,8 @@ damage = attacking dino's level
 This bypasses the selected dino-vs-dino formula, armor, and artifact/weapon damage
 bonuses. A level-3 dino therefore deals 3 lab damage, even though Revised
 multiplicative defense would deal 2 against a level-1 dino. This step adds no
-healing action and does not change the dino combat model.
+lab healing action and does not change the dino combat model. Dinos can now heal
+themselves using their whole turn; see `healing.md`.
 
 ## Destruction and game end
 
@@ -49,8 +50,6 @@ are refused with `SetOver`; bot code is not forcibly halted. Availability querie
 (`can_attack`, `can_merge`, `can_split`) return false after the result is final.
 
 The destroyed lab remains as a zero-health unit in the final replay snapshot.
-Its footprint stays fixed terrain; the match has ended, so there is no subsequent
-movement, spawning, or fossil handling at a destroyed lab.
 
 ## Lab controller failures
 

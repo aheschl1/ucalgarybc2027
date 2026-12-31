@@ -11,7 +11,7 @@ range for all friendly dinos. Bonuses stack; they do not grant extra actions.
   Walls, lab tiles, friendly/enemy dinos, and ground fossils block entry.
 - Diagonal steps count as one. Passing diagonally between the corners of two
   blocked orthogonal cells remains legal; entering either blocked cell is not.
-- Staying in place is not a valid move. Skip movement or use `noop()` instead.
+- To stay in place, skip movement or use `noop()` instead.
 - Health, level, inventory, and bones do not change when moving. A carried
   fossil moves with its carrier; movement costs no bones.
 
@@ -58,7 +58,7 @@ the bot's turn resets its movement allowance as before.
   without changing the live movement range.
 - `tests/labs.rs`: movement is unavailable after the game ends.
 
-Paths after the first bullet are relative to `games/ucbc2027/`. This helper can
+Paths after the first point are relative to `games/ucbc2027/`. This helper can
 be extracted alongside `Coord` and `Grid` for another grid game; it is not yet a
 standalone shared-grid crate. Visibility remains square-radius based; this step
 does not introduce wall occlusion or change vision rules.

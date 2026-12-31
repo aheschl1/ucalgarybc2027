@@ -60,5 +60,3 @@ inventory contents are not exposed as new enemy-global queries or ground items.
 
 Source paths above are under `games/ucbc2027/`. Run `cargo test -p ucbc-2027`
 to validate the game, and `make build` before running local Python matches.
-
-Lab health/combat and movement validation are unchanged in this step.

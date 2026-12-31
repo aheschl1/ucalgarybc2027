@@ -7,6 +7,7 @@ pub mod damage;
 pub mod economy;
 mod game;
 mod grid;
+mod healing;
 mod map;
 mod movement;
 pub mod rules;
